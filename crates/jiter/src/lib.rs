@@ -168,6 +168,7 @@ pub use errors::{JiterError, JiterErrorType, JsonError, JsonErrorType, JsonResul
 pub use jiter::{Jiter, JiterResult};
 pub use number_decoder::{NumberAny, NumberFloat, NumberInt};
 pub use parse::Peek;
+pub use string_decoder::has_string_end;
 pub use value::{JsonArray, JsonObject, JsonValue, JsonValueScratch};
 
 #[cfg(feature = "python")]

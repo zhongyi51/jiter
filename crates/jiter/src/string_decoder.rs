@@ -6,6 +6,38 @@ use crate::simd::decode_string_chunk;
 
 pub type Tape = Vec<u8>;
 
+/// Check whether the buffered input contains a closing quote for an unfinished JSON string.
+///
+/// When a read ends inside a string, append more data and resume the search at
+/// the old buffer length. This lets the caller wait for the closing quote before
+/// decoding the string again. It does not validate escapes or UTF-8. At EOF,
+/// always run the parser to report any errors.
+///
+/// # Arguments
+/// - `data`: The buffered input, including the previous part of the string.
+/// - `from`: The first byte to search, after the opening quote and before or at the closing quote.
+///
+/// ```
+/// use jiter::{has_string_end, Jiter};
+///
+/// let mut buf = br#""a\"#.to_vec();
+/// let from = buf.len();
+/// buf.extend_from_slice(br#""b","#);
+/// assert!(has_string_end(&buf, from));
+/// assert_eq!(Jiter::new(&buf).next_str().unwrap(), "a\"b");
+/// ```
+pub fn has_string_end(data: &[u8], from: usize) -> bool {
+    let Some(chunk) = data.get(from..) else {
+        return false;
+    };
+    // The closing quote is often near the end of the last chunk.
+    memchr::memrchr_iter(b'"', chunk).any(|offset| {
+        let i = from + offset;
+        let backslashes = data[..i].iter().rev().take_while(|&&b| b == b'\\').count();
+        backslashes.is_multiple_of(2)
+    })
+}
+
 /// `'t` is the lifetime of the tape (reusable buffer), `'j` is the lifetime of the JSON data itself
 /// data must outlive tape, so if you return data with the lifetime of tape,
 /// a slice of data the original JSON data is okay too
@@ -374,6 +406,20 @@ where
 mod tests {
     use super::*;
     use proptest::prelude::*;
+
+    #[test]
+    fn string_end_across_reads() {
+        assert!(!has_string_end(b"", 1));
+        for n in 0..=8 {
+            let value = format!("猫{}\"abc{}", "\\".repeat(n), "\\".repeat(n));
+            let data = serde_json::to_vec(&value).unwrap();
+            let end = data.len() - 1;
+            for split in 1..=end {
+                assert!(!has_string_end(&data[..end], split));
+                assert!(has_string_end(&data, split));
+            }
+        }
+    }
 
     /// String bodies built from the pieces the decoder treats differently, long enough to cross
     /// the 16-byte SIMD chunks: ASCII runs, multi-byte characters, escapes, raw bytes that may
