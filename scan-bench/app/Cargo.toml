@@ -5,3 +5,5 @@ edition = "2024"
 
 [dependencies]
 jiter = { path = "../src/crates/jiter" }
+
+[workspace]
