@@ -1,58 +1,59 @@
 #!/usr/bin/env bash
 set -euo pipefail
-cd "$(dirname "$0")"
-mkdir -p src bin results
-cp -r ../crates ../Cargo.toml ../Cargo.lock ../README.md src/
-python3 fixtures.py
-export CARGO_TARGET_DIR="$PWD/target"
-build() {
-    cargo build --release --locked --manifest-path app/Cargo.toml
-    cp target/release/iter-bench "bin/$1"
-}
-build base
-patch -d src -p1 < arm-mask.patch
-build mask
-patch -d src -R -p1 < arm-mask.patch
-patch -d src -p1 < fast-path.patch
-build scalar_fast
-patch -d src -p1 < arm-mask.patch
-build hybrid
-arm=src/crates/jiter/src/simd/aarch64.rs
-cp "$arm" mask.rs
-for policy in slash quote slash4 quote4; do
-    python3 - "$arm" "$policy" <<'PY'
+cd "$(dirname "$0")/.."
+base=d430e2994de9cc28e6e4f2b919417c46fd8f1e67
+head=eab89975df4e6f13a143d71c5adefeabfcaede5f
+git fetch --no-tags --depth=1 origin "$base" "$head"
+git diff --stat "$base" "$head"
+git diff --exit-code "$base" "$head" -- crates/jiter/src/python.rs crates/jiter/src/py_string_cache.rs crates/jiter/src/simd/aarch64.rs crates/jiter/benches
+work=$(mktemp -d)
+cd "$work"
+mkdir src bin
+export CARGO_TARGET_DIR="$work/target"
+export PYO3_PYTHON=$(command -v python3)
+for p in /opt/hostedtoolcache/Python/3.13.*/arm64/bin/python3; do
+    if [[ -x "$p" ]]; then export PYO3_PYTHON="$p"; fi
+done
+export LD_LIBRARY_PATH="$(dirname "$PYO3_PYTHON")/../lib:${LD_LIBRARY_PATH:-}"
+"$PYO3_PYTHON" -V
+for rev in "$base" "$head"; do
+    git -C "$GITHUB_WORKSPACE" archive "$rev" | tar xf - -C src
+    if [[ "$rev" = "$head" ]]; then
+        touch src/crates/jiter/src/{string_decoder.rs,simd/x86_64.rs}
+    fi
+    (cd src && cargo bench -q --locked -p jiter -F python --bench python --no-run --message-format=json > "$work/build.jsonl")
+    exe=$(python3 -c 'import json,sys; print(next(x["executable"] for x in map(json.loads,sys.stdin) if x.get("executable") and x["target"]["name"]=="python"))' < build.jsonl)
+    cp "$exe" "bin/$rev"
+    objcopy --dump-section ".text=$rev.text" "$exe" "$work/copy"
+    sha256sum "$rev.text" "bin/$rev"
+done
+if cmp -s "$base.text" "$head.text"; then echo 'IDENTICAL .text'; else echo 'DIFFERENT .text'; fi
+python3 - "$base" "$head" <<'PY'
 from pathlib import Path
-import sys
-
-s = Path("mask.rs").read_text()
-s = s.replace("{CHAR_TYPE, CharType}", "{CHAR_TYPE, CharType, JSON_ASCII}")
-old = Path("../crates/jiter/src/simd/aarch64.rs").read_text()
-start = old.index("            for (pos, next) in byte_chunk")
-end = old.index("        }\n        index += SIMD_STEP;", start)
-scalar = old[start:end]
-start = s.index("            let pos = (special.trailing_zeros()")
-end = s.index("        }\n        index += SIMD_STEP;", start)
-mask = s[start:end]
-if sys.argv[2].endswith("4"):
-    mask = mask.replace("let next = &byte_chunk[pos];", """let pos = byte_chunk[..4]
-                .iter()
-                .position(|&byte| !JSON_ASCII[byte as usize])
-                .unwrap_or(pos);
-            let next = &byte_chunk[pos];""")
-if sys.argv[2].startswith("slash"):
-    condition = "unsafe { mask_to_u64(simd_eq_16(byte_vec, BACKSLASH_16)) } != 0"
-else:
-    condition = "unsafe { mask_to_u64(simd_eq_16(byte_vec, QUOTE_16)) } == 0"
-def indent(code):
-    return "".join("    " + line for line in code.splitlines(True))
-s = (s[:start] + "            if " + condition + " {\n" + indent(scalar)
-     + "            } else {\n" + indent(mask) + "            }\n" + s[end:])
-Path(sys.argv[1]).write_text(s)
+from statistics import median
+import json, os, subprocess as sp, sys
+base,head=sys.argv[1:]
+root=Path.cwd()
+os.sched_setaffinity(0,{min(os.sched_getaffinity(0))})
+prefix=['setarch','aarch64','-R']
+if sp.run(prefix+['true']).returncode: prefix=[]
+print('ASLR disabled:', bool(prefix), flush=True)
+names=['python_parse_string_array'+s for s in ('','_unique','_not_cached','_unique_not_cached')]
+rows=[]
+for i in range(12):
+    data={}
+    for rev in ([base,head] if i%2==0 else [head,base]):
+        dest=root/'out'/str(i)/rev
+        args=prefix+[str(root/'bin'/rev),'--bench','^('+'|'.join(names)+')$','--noplot','--warm-up-time','0.2','--measurement-time','0.55','--sample-size','40','--nresamples','2000']
+        job=sp.run(args,cwd='src/crates/jiter',env=dict(os.environ,CRITERION_HOME=str(dest)),capture_output=True,text=True)
+        if job.returncode:
+            print(job.stdout,job.stderr)
+            job.check_returncode()
+        data[rev]=[json.loads((dest/n/'new/estimates.json').read_text())['median']['point_estimate'] for n in names]
+        print('SAMPLE',i,rev[:7],*[round(t,2) for t in data[rev]],flush=True)
+    rows.append(data)
+for j,name in enumerate(names):
+    a,b=[[d[rev][j] for d in rows] for rev in [base,head]]
+    gains=[100*(x/y-1) for x,y in zip(a,b)]
+    print('SUMMARY',name,'base_ns',round(median(a),2),'head_ns',round(median(b),2),'paired_pct',round(median(gains),2),'wins',sum(t>0 for t in gains),'of',len(rows),'all_pct',[round(t,2) for t in gains])
 PY
-    build "$policy"
-done
-export CASES="sentence unicode esc paired spaced variable grouped shuffled keys string_array shortascii ascii1k unicode_dense"
-for mode in skip bytes str; do
-    echo "Mode $mode"
-    MODE="$mode" python3 bench.py "$mode" 24 base scalar_fast mask hybrid slash quote slash4 quote4
-done
