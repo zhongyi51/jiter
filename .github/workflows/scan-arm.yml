@@ -1,0 +1,22 @@
+name: Native ARM64 string scan
+on:
+  push:
+    branches: [bench/arm64-string-scan]
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Compare Jiter string scans
+        run: |
+          test "$(uname -m)" = aarch64
+          lscpu
+          rustup toolchain install stable --profile minimal
+          export RUSTUP_TOOLCHAIN=stable
+          rustc -Vv
+          bash scan-bench/run.sh
