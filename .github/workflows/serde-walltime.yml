@@ -1,0 +1,44 @@
+name: Jiter 358 wall time
+on:
+  push:
+    branches: ['experiment/serde-358-walltime']
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    if: github.repository == 'zhongyi51/jiter'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Build both commits with the same benchmark and locked dependencies
+        run: |
+          set -euo pipefail
+          git cat-file -e 72a62600bd3c420a673fe3286263964053061599^{commit}
+          cp -r bench358 "$RUNNER_TEMP/bench358"
+          cd "$RUNNER_TEMP/bench358"
+          rustup toolchain install 1.100.1 --profile minimal
+          export RUSTUP_TOOLCHAIN=1.100.1
+          REPO="$GITHUB_WORKSPACE" python3 build.py
+      - name: Compare on one CPU in balanced order
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/bench358"
+          lscpu
+          python3 run.py | tee timing.log
+          {
+            echo '### 5e83ba2 vs 72a6260 · 10 paired rounds'
+            echo '~~~'
+            uname -m
+            tail -n 7 timing.log
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat out/timing-*/walltime.csv

@@ -1,0 +1,50 @@
+diff --git a/crates/jiter/Cargo.toml b/crates/jiter/Cargo.toml
+index 397a423..ffa2eea 100644
+--- a/crates/jiter/Cargo.toml
++++ b/crates/jiter/Cargo.toml
+@@ -59,6 +59,11 @@ harness = false
+ name = "json_cases"
+ harness = false
+ 
++[[bench]]
++name = "deserialize"
++required-features = ["serde"]
++harness = false
++
+ [[bench]]
+ name = "serialize"
+ harness = false
+diff --git a/crates/jiter/benches/deserialize.rs b/crates/jiter/benches/deserialize.rs
+new file mode 100644
+index 0000000..0c10330
+--- /dev/null
++++ b/crates/jiter/benches/deserialize.rs
+@@ -0,0 +1,28 @@
++mod documents;
++mod payloads;
++
++use std::hint::black_box;
++
++use codspeed_criterion_compat::{Criterion, criterion_group, criterion_main};
++use serde::de::DeserializeOwned;
++
++fn document<T: DeserializeOwned + PartialEq>(c: &mut Criterion, name: &str) {
++    let data = std::fs::read(format!("./benches/{name}.json")).unwrap();
++    let expected = serde_json::from_slice::<T>(&data).unwrap();
++    assert!(jiter::serde::from_slice::<T>(&data).unwrap() == expected);
++    drop(expected);
++
++    c.bench_function(&format!("deserialize_{name}_jiter_serde"), |b| {
++        b.iter(|| jiter::serde::from_slice::<T>(black_box(&data)).unwrap());
++    });
++}
++
++fn deserialize(c: &mut Criterion) {
++    documents::prepare();
++    document::<payloads::twitter::Twitter>(c, "twitter");
++    document::<payloads::citm_catalog::CitmCatalog>(c, "citm_catalog");
++    document::<payloads::canada::Canada>(c, "canada");
++}
++
++criterion_group!(benches, deserialize);
++criterion_main!(benches);

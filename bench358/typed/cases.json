@@ -1,0 +1,20 @@
+{
+  "batch": {
+    "size": 1767109,
+    "hash": 13081514540648731209,
+    "sha256": "f9949ca59960c5bf01ac9747ca69eba5debedc3523e35ccfd5efaa2bf683fae4"
+  },
+  "shuffle": {
+    "size": 1767109,
+    "hash": 13081514540648731209,
+    "sha256": "eaf33749bc9b1e31ae4b7a7b11fda1a0d3c68240883a36318011cbf2ff7ce4bc"
+  },
+  "escape": {
+    "size": 1930949,
+    "sha256": "f46ad7ee1a53d9006e2225c0a566bb548ff842f39c9013925f3af7abcb23d269"
+  },
+  "rand32": {
+    "size": 1643050,
+    "sha256": "91f11c1c2736a70b5285e4835bffb53d85f6e48508f1b583fb33ba564e23e006"
+  }
+}

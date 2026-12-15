@@ -1,0 +1,9 @@
+[package]
+name="serde-tune"
+edition="2024"
+version="0.1.0"
+[dependencies]
+jiter={path="../repo/crates/jiter",features=["serde"]}
+serde={version="=1.0.230",features=["derive"]}
+serde_json={version="=1.0.157",features=["float_roundtrip"]}
+compact_str={version="=0.10.0",features=["serde"]}
