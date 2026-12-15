@@ -59,7 +59,7 @@ jobs:
       - name: build the json-cases corpus
         run: make -C json-cases build
 
-      - run: cargo codspeed build -m walltime -F python -p jiter
+      - run: cargo codspeed build -m walltime -F python,serde -p jiter
 
       - uses: CodSpeedHQ/action@ca909ca8b60401c041f627a1d9117aa90dce9524 # v5.8.1
         with:

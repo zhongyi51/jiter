@@ -60,6 +60,11 @@ name = "json_cases"
 harness = false
 
 [[bench]]
+name = "deserialize"
+required-features = ["serde"]
+harness = false
+
+[[bench]]
 name = "serialize"
 harness = false
 

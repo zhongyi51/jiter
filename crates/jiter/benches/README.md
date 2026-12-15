@@ -48,9 +48,19 @@ corpus — regenerating it with a different `json-cases` changes the workload it
 pins the corpus (`JSON_CASES_REF` in `.github/workflows/ci.yml`) for the CodSpeed run; bumping that
 pin moves every `json_cases_*` number at once, independently of anything jiter did.
 
+## Serde deserialization
+
+`deserialize.rs` parses the Twitter, CITM catalog and Canada documents into the same Rust structs
+used by the serialization benchmarks. It checks each result against `serde_json` before timing
+`jiter::serde::from_slice`.
+
+```shell
+cargo bench -p jiter -F serde --bench deserialize
+```
+
 ## Serialization
 
-`serialize.rs` is a third benchmark target, for writing JSON rather than parsing it:
+`serialize.rs` benchmarks writing JSON:
 
 ```shell
 cargo bench -p jiter --bench serialize
