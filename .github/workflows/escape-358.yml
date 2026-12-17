@@ -1,0 +1,49 @@
+name: Escape loop comparison
+on:
+  push:
+    branches: ['experiment/escape-358-cross']
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.repository == 'zhongyi51/jiter'
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - rust: '1.88.0'
+            mode: release
+          - rust: '1.100.1'
+            mode: release
+          - rust: '1.100.1'
+            mode: pgo
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - name: Compare PR 358 with a change to decode_to_tape
+        env:
+          RUSTUP_TOOLCHAIN: ${{ matrix.rust }}
+          MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = aarch64
+          lscpu
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal
+          if [ "$MODE" = pgo ]; then
+            rustup component add llvm-tools-preview
+            export PATH="$(rustc --print sysroot)/lib/rustlib/aarch64-unknown-linux-gnu/bin:$PATH"
+            python3 -m venv "$RUNNER_TEMP/venv"
+            source "$RUNNER_TEMP/venv/bin/activate"
+            pip install 'maturin==1.16.0' uv
+          fi
+          cd "$RUNNER_TEMP"
+          mkdir measure
+          cd measure
+          python3 "$GITHUB_WORKSPACE/bench358b/build.py" "$MODE"
+          find pr move -type f -exec sha256sum {} +
+          python3 "$GITHUB_WORKSPACE/bench358b/run.py" "$MODE" | tee results
+          cat raw.csv
+          { echo '~~~'; cat results; echo '~~~'; } >> "$GITHUB_STEP_SUMMARY"
