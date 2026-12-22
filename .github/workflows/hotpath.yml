@@ -1,4 +1,4 @@
-name: Isolate object_first inlining across link orders
+name: Shuffle hot PGO functions without linker profile sorting
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [release]
+        mode: [pgo]
         os: [ubuntu-24.04-arm, ubuntu-24.04]
     env:
       RUSTUP_TOOLCHAIN: '1.100.1'

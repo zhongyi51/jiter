@@ -24,11 +24,7 @@ for v in base some flag keys;do
     unset DEST
     src=../source/crates/jiter/src
     cp ../crates/jiter/src/{parse,string_decoder}.rs "$src/"
-    if [[ $v = some || $v = keys ]];then patch -p1 -d ../source <some.patch;fi
-    attr=never
-    if [[ $v = flag || $v = keys ]];then attr=always;fi
-    sed -i "/pub fn object_first</i\    #[inline($attr)]" "$src/parse.rs"
-    grep -B1 'pub fn object_first<' "$src/parse.rs"
+    if [[ $v != base ]];then patch -p1 -d ../source <"$v.patch";fi
     touch "$src/lib.rs" src/main.rs
     sha256sum "$src"/{parse,string_decoder}.rs
     if [[ $cfg = *pgo ]];then
@@ -47,6 +43,6 @@ for v in base some flag keys;do
     size "$out/$v"
     test -f "$out/$v.$SEEDS"
     for f in "$out/$v" "$out/$v".[0-9]*;do
-        nm -Cn "$f" | awk -v f="${f##*/}" '/::object_first|JiterMapAccess.*step$|::take_value_skip_recursive$|::next_key$|jsolo::main$/ {print "SYMBOL",f,$1,$3}'
+        nm -Cn "$f" | awk -v f="${f##*/}" '/JiterMapAccess.*step$|::take_value_skip_recursive$|::next_key$|jsolo::main$/ {print "SYMBOL",f,$1,$3}'
     done
 done

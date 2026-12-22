@@ -9,6 +9,6 @@ cc -B"$LLDBIN" -fuse-ld=lld "$@"
 if [[ -n ${DEST:-} && ${bin##*/} == jsolo* ]]; then
    for seed in $(seq 1 "$SEEDS"); do
       args[i+1]="$DEST.$seed"
-      cc -B"$LLDBIN" -fuse-ld=lld "${args[@]}" "-Wl,--shuffle-sections=.text.*=$seed"
+      cc -B"$LLDBIN" -fuse-ld=lld "${args[@]}" "-Wl,--call-graph-profile-sort=none,--shuffle-sections=.text.*=$seed"
    done
 fi

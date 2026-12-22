@@ -39,8 +39,7 @@ for seed in seeds:
     for p in procs.values():
         p.stdin.close()
         assert p.wait()==0
-    # base and some use inline(never) for object_first, flag and keys use inline(always).
     for c,rows in sorted(times.items()):
         def score(i):
             return round(100*math.expm1(statistics.median(math.log((math.sqrt(row[0]*row[1]) if i>1 else row[0])/row[i]) for row in rows)),4)
-        print('LAYOUT',cfg,seed,*c,rounds,*[round(statistics.median(x),2) for x in zip(*rows)],*(score(i) for i in range(1,5)),round(100*math.expm1(statistics.median(math.log(row[3]/row[4]) for row in rows)),4),flush=True)
+        print('LAYOUT',cfg,seed,*c,rounds,*[round(statistics.median(x),2) for x in zip(*rows)],*(score(i) for i in range(1,5)),flush=True)
