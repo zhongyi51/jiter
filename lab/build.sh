@@ -16,12 +16,12 @@ exe="$out/target/$host/release/jsolo"
 build() {
     RUSTFLAGS="$1" cargo build --release --target "$host" --locked -j3
 }
-for v in base inline scan both step shared;do
+for v in base hint map pair step;do
     src=../source/crates/jiter/src
     cp ../crates/jiter/src/{parse,string_decoder,serde}.rs "$src/"
-    if [[ $v = inline || $v = both ]];then patch -p1 -d ../source <inline-object-key.patch;fi
-    if [[ $v = scan || $v = both ]];then patch -p1 -d ../source <skip-strings.patch;fi
-    if [[ $v = step || $v = shared ]];then patch -p1 -d ../source <"$v.patch";fi
+    if [[ $v = hint || $v = pair ]];then patch -p1 -d ../source <hint.patch;fi
+    if [[ $v = map || $v = pair ]];then patch -p1 -d ../source <map.patch;fi
+    if [[ $v = step ]];then patch -p1 -d ../source <step.patch;fi
     touch "$src/lib.rs" src/main.rs
     sha256sum "$src"/{parse,string_decoder,serde}.rs
     if [[ $cfg = *pgo ]];then
