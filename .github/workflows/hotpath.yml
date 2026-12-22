@@ -1,4 +1,4 @@
-name: Verify keys with owned strings and derived structs
+name: Test object keys across 16 link orders
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [release, thin, pgo]
+        mode: [release, thin, fat, pgo]
         os: [ubuntu-24.04-arm, ubuntu-24.04]
     env:
       RUSTUP_TOOLCHAIN: '1.100.1'
