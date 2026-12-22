@@ -1,0 +1,49 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -261,7 +261,7 @@
+ 
+     #[inline(always)]
+     fn eat_whitespace(&mut self) -> Option<u8> {
+-        let mut next = *self.data.get(self.index)?;
++        let next = *self.data.get(self.index)?;
+         // every byte that can start a token is above a space, and whitespace is not
+         if next <= b' ' {
+             if next == b' '
+@@ -272,8 +272,9 @@
+                 self.index += 1;
+                 return Some(after);
+             }
+-            self.index = skip_whitespace(self.data, self.index);
+-            next = *self.data.get(self.index)?;
++            let (index, byte) = skip_whitespace(self.data, self.index);
++            self.index = index;
++            return byte;
+         }
+         Some(next)
+     }
+@@ -284,11 +285,14 @@
+ ///
+ /// Out of line so that the many callers `eat_whitespace` is inlined into stay small.
+ #[inline(never)]
+-fn skip_whitespace(data: &[u8], mut index: usize) -> usize {
++fn skip_whitespace(data: &[u8], mut index: usize) -> (usize, Option<u8>) {
+     // mutants-timeout: `with 1` the parser never finishes
+     const SPACES: u64 = u64::from_le_bytes([b' '; 8]);
+ 
+-    while let Some(b' ' | b'\r' | b'\t' | b'\n') = data.get(index) {
++    while let Some(&byte) = data.get(index) {
++        if !matches!(byte, b' ' | b'\r' | b'\t' | b'\n') {
++            return (index, Some(byte));
++        }
+         // mutants-timeout: `+= with *=` the parser never finishes
+         index += 1;
+         while let Some(chunk) = data.get(index..index + 8) {
+@@ -302,7 +306,7 @@
+             index += 8;
+         }
+     }
+-    index
++    (index, None)
+ }
+ 
+ pub(crate) fn consume_infinity(data: &[u8], index: usize) -> Result<usize, JsonError> {

@@ -1,0 +1,45 @@
+--- a/crates/jiter/src/string_decoder.rs
++++ b/crates/jiter/src/string_decoder.rs
+@@ -49,6 +49,7 @@
+         pub(crate) data: StringOutputType<'t, 'j>,
+         // SAFETY: this is used as an invariant to determine if the string is ascii only
+         // so this should not be set except when known
++        #[cfg(any(feature = "python", test))]
+         ascii_only: bool,
+     }
+ 
+@@ -76,20 +77,22 @@
+         /// # Safety
+         ///
+         /// `ascii_only` must only be set to true if the string is ASCII only
+-        pub unsafe fn tape(data: &'t str, ascii_only: bool) -> Self {
++        pub unsafe fn tape(data: &'t str, _ascii_only: bool) -> Self {
+             StringOutput {
+                 data: StringOutputType::Tape(data),
+-                ascii_only,
++                #[cfg(any(feature = "python", test))]
++                ascii_only: _ascii_only,
+             }
+         }
+ 
+         /// # Safety
+         ///
+         /// `ascii_only` must only be set to true if the string is ASCII only
+-        pub unsafe fn data(data: &'j str, ascii_only: bool) -> Self {
++        pub unsafe fn data(data: &'j str, _ascii_only: bool) -> Self {
+             StringOutput {
+                 data: StringOutputType::Data(data),
+-                ascii_only,
++                #[cfg(any(feature = "python", test))]
++                ascii_only: _ascii_only,
+             }
+         }
+ 
+@@ -99,6 +102,7 @@
+             }
+         }
+ 
++        #[cfg(any(feature = "python", test))]
+         pub fn ascii_only(&self) -> bool {
+             // mutants-equivalent: `with false` the flag only selects a faster way to build a Python string
+             self.ascii_only

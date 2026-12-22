@@ -1,0 +1,38 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -142,7 +142,7 @@
+         self.index += 1;
+         if let Some(next) = self.eat_whitespace() {
+             match next {
+-                b'"' => self.object_key::<D>(tape).map(Some),
++                b'"' => self.object_key::<D>(tape),
+                 b'}' => {
+                     self.index += 1;
+                     Ok(None)
+@@ -167,7 +167,7 @@
+                 b',' => {
+                     self.index += 1;
+                     match self.eat_whitespace() {
+-                        Some(b'"') => self.object_key::<D>(tape).map(Some),
++                        Some(b'"') => self.object_key::<D>(tape),
+                         Some(b'}') => json_err!(TrailingComma, self.index),
+                         Some(_) => json_err!(KeyMustBeAString, self.index),
+                         None => json_err!(EofWhileParsingValue, self.index),
+@@ -224,7 +224,7 @@
+     }
+ 
+     /// private method to get an object key, then consume the colon which should follow
+-    fn object_key<'t, D: AbstractStringDecoder<'t, 'j>>(&mut self, tape: &'t mut Tape) -> Result<D::Output, JsonError>
++    fn object_key<'t, D: AbstractStringDecoder<'t, 'j>>(&mut self, tape: &'t mut Tape) -> Result<Option<D::Output>, JsonError>
+     where
+         'j: 't,
+     {
+@@ -233,7 +233,7 @@
+         if let Some(next) = self.eat_whitespace() {
+             if next == b':' {
+                 self.index += 1;
+-                Ok(output)
++                Ok(Some(output))
+             } else {
+                 json_err!(ExpectedColon, self.index)
+             }

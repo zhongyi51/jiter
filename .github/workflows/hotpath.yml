@@ -1,4 +1,4 @@
-name: Profile parser paths
+name: Compare parser changes
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -28,4 +28,4 @@ jobs:
           rustc -vV
           python3 lab/docs.py
           bash lab/build.sh "$MODE"
-      - run: python3 lab/profile.py "$MODE"
+      - run: python3 lab/bench.py "$MODE"

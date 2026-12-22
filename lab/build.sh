@@ -3,7 +3,6 @@ cfg=$1
 host=$(rustc -vV | sed -n 's/^host: //p')
 prof=$(rustc --print sysroot)/lib/rustlib/$host/bin/llvm-profdata
 export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_LTO=false CARGO_INCREMENTAL=0
-export CARGO_PROFILE_RELEASE_DEBUG=1
 if [[ $cfg = thin* ]];then export CARGO_PROFILE_RELEASE_LTO=thin;fi
 out=$PWD/out/$cfg
 mkdir -p "$out"
@@ -17,9 +16,10 @@ exe="$out/target/$host/release/jsolo"
 build() {
     RUSTFLAGS="$1" cargo build --release --target "$host" --locked -j3
 }
-for v in base;do
+for v in base direct compact combo token indent;do
     src=../source/crates/jiter/src
     cp ../crates/jiter/src/{parse,string_decoder}.rs "$src/"
+    if [[ $v != base ]];then patch -p1 -d ../source <"$v.patch";fi
     touch "$src/lib.rs" src/main.rs
     sha256sum "$src"/{parse,string_decoder}.rs
     if [[ $cfg = *pgo ]];then
