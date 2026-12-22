@@ -16,12 +16,12 @@ exe="$out/target/$host/release/jsolo"
 build() {
     RUSTFLAGS="$1" cargo build --release --target "$host" --locked -j3
 }
-for v in base direct compact combo token indent;do
+for v in base dual low branch range;do
     src=../source/crates/jiter/src
-    cp ../crates/jiter/src/{parse,string_decoder}.rs "$src/"
+    cp ../crates/jiter/src/simd/{x86_64,aarch64}.rs "$src/simd/"
     if [[ $v != base ]];then patch -p1 -d ../source <"$v.patch";fi
     touch "$src/lib.rs" src/main.rs
-    sha256sum "$src"/{parse,string_decoder}.rs
+    sha256sum "$src"/simd/{x86_64,aarch64}.rs
     if [[ $cfg = *pgo ]];then
         mkdir -p "$out/profiles/$v"
         build "-Cprofile-generate=$out/raw"

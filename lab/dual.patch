@@ -1,0 +1,154 @@
+--- a/crates/jiter/src/simd/x86_64.rs
++++ b/crates/jiter/src/simd/x86_64.rs
+@@ -4,7 +4,6 @@
+     __m128i,
+     _mm_loadu_si128 as simd_load_16,
+     _mm_cmpeq_epi8 as simd_eq_16,
+-    _mm_cmplt_epi8 as simd_lt_signed_16,
+     _mm_min_epu8 as simd_min_16,
+     _mm_or_si128 as simd_or_16,
+     _mm_movemask_epi8 as simd_movemask_16,
+@@ -157,7 +156,6 @@
+ 
+ const QUOTE_16: SimdVec = simd_const!([b'"'; 16]);
+ const BACKSLASH_16: SimdVec = simd_const!([b'\\'; 16]);
+-const CONTROL_16: SimdVec = simd_const!([32u8; 16]);
+ const CONTROL_MAX_16: SimdVec = simd_const!([31u8; 16]);
+ 
+ // TODO: an AVX2 32-byte loop behind `is_x86_feature_detected!` may help long strings
+@@ -174,30 +172,12 @@
+     for byte_chunk in chunks {
+         let byte_vec = load_slice(byte_chunk);
+ 
+-        // While the string is still ASCII the mask also marks non-ASCII bytes, so that the flag
+-        // can be cleared. Once it is cleared they no longer matter and only the bytes that stop
+-        // the scan are marked.
+-        let special = mask_to_u32(if ascii_only {
+-            string_ascii_mask(byte_vec)
+-        } else {
+-            string_stop_mask(byte_vec)
+-        });
+-        if special != 0 {
+-            // The position comes from the mask, not from a scalar scan of the chunk. That puts
+-            // the vector to general register move on the path to the returned index, which is
+-            // cheap here (`pmovmskb`), unlike on aarch64, where the scan is scalar for that reason.
+-            let mut pos = special.trailing_zeros() as usize;
+-            if !byte_chunk[pos].is_ascii() {
+-                // The first special byte is non-ASCII, which does not stop the scan: look for a
+-                // stop byte in the same chunk, and move on to the next chunk if there is none.
+-                ascii_only = false;
+-                let stop = mask_to_u32(string_stop_mask(byte_vec));
+-                if stop == 0 {
+-                    index += SIMD_STEP;
+-                    continue;
+-                }
+-                pos = stop.trailing_zeros() as usize;
+-            }
++        let stop = mask_to_u32(string_stop_mask(byte_vec));
++        // Only high bits before the first stop byte belong to this string.
++        let non_ascii = mask_to_u32(byte_vec);
++        ascii_only &= non_ascii.trailing_zeros() >= stop.trailing_zeros();
++        if stop != 0 {
++            let pos = stop.trailing_zeros() as usize;
+             index += pos;
+             return match byte_chunk[pos] {
+                 b'"' => Ok((StringChunk::StringEnd, ascii_only, index)),
+@@ -212,21 +192,6 @@
+ }
+ 
+ #[rustfmt::skip]
+-/// returns a mask where any non-zero byte means we don't have a simple ascii character, either
+-/// quote, backslash, control character, or non-ascii (above 127). The signed comparison against
+-/// 32 catches both control characters and bytes above 127, which are negative as i8
+-#[target_feature(enable = "sse2")]
+-fn string_ascii_mask(byte_vec: SimdVec) -> SimdVec {
+-    simd_or_16(
+-        simd_eq_16(byte_vec, QUOTE_16),
+-        simd_or_16(
+-            simd_eq_16(byte_vec, BACKSLASH_16),
+-            simd_lt_signed_16(byte_vec, CONTROL_16),
+-        )
+-    )
+-}
+-
+-#[rustfmt::skip]
+ /// returns a mask where any non-zero byte is a character that stops the string scan: either
+ /// a quote, backslash, or control character
+ #[target_feature(enable = "sse2")]
+--- a/crates/jiter/src/simd/aarch64.rs
++++ b/crates/jiter/src/simd/aarch64.rs
+@@ -45,7 +45,6 @@
+ use crate::string_decoder::StringChunk;
+ 
+ use super::fallback_int::decode_int_chunk;
+-use super::fallback_string::{CHAR_TYPE, CharType, JSON_ASCII};
+ 
+ type SimdVecu8_16 = uint8x16_t;
+ type SimdVecu16_8 = uint16x8_t;
+@@ -256,60 +255,16 @@
+         let byte_vec = load_slice(byte_chunk);
+ 
+         // SAFETY: all supported aarch64 targets support neon intrinsics.
+-        if unsafe { mask_to_u64(string_ascii_mask(byte_vec)) } != 0 {
+-            // this chunk contains a special character, classify the first one with a scalar scan.
+-            // this looks like it defeats the point of SIMD, but the byte-by-byte scan branches
+-            // are predictable and crucially keep the returned index off the (slow) vector->general
+-            // register transfer path, unlike computing the position from the mask
+-            for (pos, next) in byte_chunk.iter().enumerate() {
+-                if !JSON_ASCII[*next as usize] {
+-                    match &CHAR_TYPE[*next as usize] {
+-                        CharType::Quote => return Ok((StringChunk::StringEnd, ascii_only, index + pos)),
+-                        CharType::Backslash => return Ok((StringChunk::Backslash, ascii_only, index + pos)),
+-                        CharType::ControlChar => return json_err!(ControlCharacterWhileParsingString, index + pos),
+-                        CharType::Other => {
+-                            // non-ascii character: use the mask to jump over the rest of the
+-                            // chunk instead of scanning it byte-by-byte
+-                            ascii_only = false;
+-                            // SAFETY: all supported aarch64 targets support neon intrinsics.
+-                            let stop_mask = unsafe { mask_to_u64(string_stop_mask(byte_vec)) };
+-                            if stop_mask != 0 {
+-                                let stop_pos = (stop_mask.trailing_zeros() / 4) as usize;
+-                                index += stop_pos;
+-                                return match byte_chunk[stop_pos] {
+-                                    b'"' => Ok((StringChunk::StringEnd, false, index)),
+-                                    b'\\' => Ok((StringChunk::Backslash, false, index)),
+-                                    _ => json_err!(ControlCharacterWhileParsingString, index),
+-                                };
+-                            }
+-                            // no stop character in this chunk, continue to the next chunk
+-                            break;
+-                        }
+-                    }
+-                }
+-            }
+-        }
++        let stop = unsafe { mask_to_u64(string_stop_mask(byte_vec)) };
++        // Only high bits before the first stop byte belong to this string.
++        let non_ascii = unsafe { mask_to_u64(simd_gt_16(byte_vec, ASCII_MAX_16)) };
++        ascii_only &= non_ascii.trailing_zeros() >= stop.trailing_zeros();
++        if stop != 0 {
++            let pos = (stop.trailing_zeros() / 4) as usize;
+         index += SIMD_STEP;
+     }
+     // we got near the end of the string, fall back to the slow path
+     super::fallback_string::decode_string_chunk(data, index, ascii_only, allow_partial)
+-}
+-
+-#[rustfmt::skip]
+-#[target_feature(enable = "neon")]
+-/// returns a mask where any non-zero byte means we don't have a simple ascii character, either
+-/// quote, backslash, control character, or non-ascii (above 127)
+-fn string_ascii_mask(byte_vec: SimdVecu8_16) -> SimdVecu8_16 {
+-    simd_or_16(
+-        simd_eq_16(byte_vec, QUOTE_16),
+-        simd_or_16(
+-            simd_eq_16(byte_vec, BACKSLASH_16),
+-            simd_or_16(
+-                simd_gt_16(byte_vec, ASCII_MAX_16),
+-                simd_lt_16(byte_vec, CONTROL_16),
+-            )
+-        )
+-    )
+ }
+ 
+ #[rustfmt::skip]
