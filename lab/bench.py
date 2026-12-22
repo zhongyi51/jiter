@@ -5,7 +5,7 @@ os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
 gold=json.loads(Path('lab/answers.json').read_text())
 docs=sorted(p.stem for p in Path('data').glob('*.json'))
 cases=[(k,m) for k in docs for m in ['dom','skip']+(['jD','jS'] if k in gold else [])]
-variants=['base','aa','dual','low','branch','range']
+variants=['base','aa','keys']
 procs={v:subprocess.Popen(['out/'+cfg+'/'+('base' if v=='aa' else v)],stdin=-1,stdout=-1,text=True) for v in variants}
 def bench(v,k,m,it):
     p=procs[v]
@@ -16,7 +16,7 @@ def bench(v,k,m,it):
     assert z==it*h%(1<<64)
     return ns
 rng=random.Random(4213)
-rounds=int(os.getenv('ROUNDS','24'))
+rounds=int(os.getenv('ROUNDS','40'))
 times={c:[] for c in cases}
 its={}
 for k,m in cases:

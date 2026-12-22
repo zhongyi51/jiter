@@ -1,4 +1,4 @@
-name: Compare parser changes
+name: Check object key parsing
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -12,8 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [release, thin, pgo]
-        os: [ubuntu-24.04-arm]
+        mode: [release, thin, fat, pgo]
+        os: [ubuntu-24.04-arm, ubuntu-24.04]
     env:
       RUSTUP_TOOLCHAIN: '1.100.1'
       MODE: ${{ matrix.mode }}
