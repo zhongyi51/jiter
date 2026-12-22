@@ -1,0 +1,31 @@
+name: Profile parser paths
+on:
+  push:
+    branches: ['experiment/hotpath-matrix']
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.repository == 'zhongyi51/jiter'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [release, thin, pgo]
+        os: [ubuntu-24.04-arm, ubuntu-24.04]
+    env:
+      RUSTUP_TOOLCHAIN: '1.100.1'
+      MODE: ${{ matrix.mode }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - run: |
+          uname -m
+          lscpu | head -20
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
+          rustc -vV
+          python3 lab/docs.py
+          bash lab/build.sh "$MODE"
+      - run: python3 lab/profile.py "$MODE"
