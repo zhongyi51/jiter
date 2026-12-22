@@ -5,7 +5,7 @@ os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
 gold=json.loads(Path('lab/answers.json').read_text())
 docs=sorted(p.stem for p in Path('data').glob('*.json'))
 cases=[(k,m) for k in docs for m in ['dom','skip']+(['jD','jS'] if k in gold else [])]
-variants=['base','aa','inline','scan','both']
+variants=['base','aa','inline','scan','both','step','shared']
 procs={v:subprocess.Popen(['out/'+cfg+'/'+('base' if v=='aa' else v)],stdin=-1,stdout=-1,text=True) for v in variants}
 def bench(v,k,m,it):
     p=procs[v]

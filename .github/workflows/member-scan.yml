@@ -7,12 +7,13 @@ permissions:
 jobs:
   compare:
     if: github.repository == 'zhongyi51/jiter'
-    runs-on: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         mode: [release, thin, pgo]
+        os: [ubuntu-24.04-arm, ubuntu-24.04]
     env:
       RUSTUP_TOOLCHAIN: '1.100.1'
       MODE: ${{ matrix.mode }}
@@ -21,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
       - run: |
-          test "$(uname -m)" = aarch64
+          uname -m
           lscpu | head -20
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
           rustc -vV
