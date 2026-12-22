@@ -1,4 +1,4 @@
-name: Shuffle hot PGO functions without linker profile sorting
+name: Compare ordinary object_first inline and compact string output
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [pgo]
+        mode: [release, thin, fat, pgo]
         os: [ubuntu-24.04-arm, ubuntu-24.04]
     env:
       RUSTUP_TOOLCHAIN: '1.100.1'

@@ -8,7 +8,7 @@ for k in ('twitter','electron'):
     assert hashlib.sha256(data).hexdigest()==json.loads(Path('lab/hashes.json').read_text())[k]
     print('INPUT',k,len(data),hashlib.sha256(data).hexdigest())
 cases=[(k,m) for k in ['twitter','electron'] for m in ['dom','skip','jD','jS']]+[('unicode_dense','dom')]
-variants=['base','aa','some','flag','keys']
+variants=['base','aa','hint','flag','both','some','keys']
 def bench(v,k,m,it):
     p=procs[v]
     print(m,k,it,0,'none',file=p.stdin,flush=True)
@@ -42,4 +42,6 @@ for seed in seeds:
     for c,rows in sorted(times.items()):
         def score(i):
             return round(100*math.expm1(statistics.median(math.log((math.sqrt(row[0]*row[1]) if i>1 else row[0])/row[i]) for row in rows)),4)
-        print('LAYOUT',cfg,seed,*c,rounds,*[round(statistics.median(x),2) for x in zip(*rows)],*(score(i) for i in range(1,5)),flush=True)
+        def paired(a,b):
+            return round(100*math.expm1(statistics.median(math.log(row[b]/row[a]) for row in rows)),4)
+        print('LAYOUT',cfg,seed,*c,rounds,*[round(statistics.median(x),2) for x in zip(*rows)],*(score(i) for i in range(1,len(variants))),paired(4,3),paired(4,2),paired(4,6),paired(2,5),flush=True)

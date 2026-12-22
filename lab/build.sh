@@ -20,7 +20,7 @@ exe="$out/target/$host/release/jsolo"
 build() {
     RUSTFLAGS="-Clinker-flavor=gcc -Clinker=$PWD/link.sh $1" cargo build --release --target "$host" --locked -j3
 }
-for v in base some flag keys;do
+for v in base hint flag both some keys;do
     unset DEST
     src=../source/crates/jiter/src
     cp ../crates/jiter/src/{parse,string_decoder}.rs "$src/"
@@ -40,7 +40,7 @@ for v in base some flag keys;do
         build ""
     fi
     cp "$exe" "$out/$v"
-    size "$out/$v"
+    python3 check-code.py "$out/$v"
     test -f "$out/$v.$SEEDS"
     for f in "$out/$v" "$out/$v".[0-9]*;do
         nm -Cn "$f" | awk -v f="${f##*/}" '/JiterMapAccess.*step$|::take_value_skip_recursive$|::next_key$|jsolo::main$/ {print "SYMBOL",f,$1,$3}'
