@@ -87,7 +87,7 @@
  
  type SimdVecu8_16 = uint8x16_t;
  type SimdVecu16_8 = uint16x8_t;
-@@ -256,60 +255,20 @@
+@@ -256,60 +255,27 @@
          let byte_vec = load_slice(byte_chunk);
  
          // SAFETY: all supported aarch64 targets support neon intrinsics.
@@ -129,9 +129,16 @@
 +            if non_ascii != 0 && non_ascii.trailing_zeros() < stop.trailing_zeros() {
 +                ascii_only = false;
              }
-         }
++        }
 +        if stop != 0 {
 +            let pos = (stop.trailing_zeros() / 4) as usize;
++            index += pos;
++            return match byte_chunk[pos] {
++                b'"' => Ok((StringChunk::StringEnd, ascii_only, index)),
++                b'\\' => Ok((StringChunk::Backslash, ascii_only, index)),
++                _ => json_err!(ControlCharacterWhileParsingString, index),
++            };
+         }
          index += SIMD_STEP;
      }
      // we got near the end of the string, fall back to the slow path
