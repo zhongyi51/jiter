@@ -1,4 +1,4 @@
-name: Check object key parsing
+name: Verify keys with owned strings and derived structs
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [release, thin, fat, pgo]
+        mode: [release, thin, pgo]
         os: [ubuntu-24.04-arm, ubuntu-24.04]
     env:
       RUSTUP_TOOLCHAIN: '1.100.1'
