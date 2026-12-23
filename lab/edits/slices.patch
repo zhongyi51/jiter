@@ -1,0 +1,71 @@
+--- a/crates/jiter/src/string_decoder.rs
++++ b/crates/jiter/src/string_decoder.rs
+@@ -21,6 +21,14 @@
+         tape: &'t mut Tape,
+         allow_partial: bool,
+     ) -> Result<(Self::Output, usize), JsonError>;
++
++    fn decode_key(
++        data: &'j [u8],
++        index: usize,
++        tape: &'t mut Tape,
++    ) -> Result<(Self::Output, usize), JsonError> {
++        Self::decode(data, index, tape, false)
++    }
+ }
+ 
+ pub struct StringDecoder;
+@@ -113,6 +121,31 @@
+     'j: 't,
+ {
+     type Output = StringOutput<'t, 'j>;
++
++    #[cfg(target_arch = "aarch64")]
++    fn decode_key(
++        data: &'j [u8],
++        index: usize,
++        tape: &'t mut Tape,
++    ) -> Result<(Self::Output, usize), JsonError> {
++        let start = index + 1;
++        let mut pos = start;
++        'ascii: for chunk in data[start..].chunks_exact(16) {
++            for (off, &byte) in chunk.iter().enumerate() {
++                if !crate::simd::JSON_ASCII[byte as usize] {
++                    if byte == b'"' {
++                        let end = pos + off;
++                        let key = to_str(&data[start..end], true, start, false)?;
++                        // SAFETY: the table accepted only simple ASCII bytes in this key.
++                        return Ok((unsafe { StringOutput::data(key, true) }, end + 1));
++                    }
++                    break 'ascii;
++                }
++            }
++            pos += 16;
++        }
++        Self::decode(data, index, tape, false)
++    }
+ 
+     fn decode(
+         data: &'j [u8],
+--- a/crates/jiter/src/simd/mod.rs
++++ b/crates/jiter/src/simd/mod.rs
+@@ -2,6 +2,8 @@
+ mod aarch64;
+ mod fallback_int;
+ mod fallback_string;
++#[cfg(target_arch = "aarch64")]
++pub(crate) use fallback_string::JSON_ASCII;
+ mod number;
+ mod swar_int;
+ #[cfg(target_arch = "x86_64")]
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -228,7 +228,7 @@
+     where
+         'j: 't,
+     {
+-        let (output, index) = D::decode(self.data, self.index, tape, false)?;
++        let (output, index) = D::decode_key(self.data, self.index, tape)?;
+         self.index = index;
+         if let Some(next) = self.eat_whitespace() {
+             if next == b':' {

@@ -50,6 +50,6 @@ for v in $VARS;do
     for seed in 0 $LAYOUTS;do
         f=$out/$v; if [ "$seed" != 0 ];then f=$f.$seed;fi
         test -x "$f"
-        nm -SCn "$f" | awk -v f="${f##*/}" '/::skip_whitespace$|::take_value_recursive$|StringDecoder as .*::decode$|StringDecoderRange as .*::decode$|^.*[ tT]+(jsolo|observer)::main$/{n=$NF;if ($0~/StringDecoder as /)n="decode";if ($0~/StringDecoderRange as /)n="range";print "SYM",f,$1,$2,n}'
+        nm -SCn "$f" | awk -v f="${f##*/}" '/::skip_whitespace$|::take_value_recursive|>::object_key|::decode_key$|StringDecoder as .*::decode$|StringDecoderRange as .*::decode$|^.*[ tT]+(jsolo|observer)::main$/{n=$NF;if ($0~/::take_value_recursive/)n="value";if ($0~/>::object_key/)n="objkey";if ($0~/::decode_key$/)n="key";if ($0~/StringDecoder as /)n="decode";if ($0~/StringDecoderRange as /)n="range";print "SYM",f,$1,$2,n}'
     done
 done
