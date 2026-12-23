@@ -12,37 +12,35 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: ["correct"]
-        os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
+        mode: ["release", "thin", "fat", "pgo", "pgo_hold", "native"]
+        os: ["ubuntu-24.04"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base spaceword signedbyte spaceword+signedbyte"
-      LAYOUTS: "37 89 197 313 401 839"
-      ROUNDS: "10"
+      VARS: "base spaceword chunks chunks+spaceword guardend qbfinal chunks+qbfinal"
+      LAYOUTS: "233 421 569 751 907 1123 2053"
+      ROUNDS: "12"
       SUITE: "arm"
-      BATCH: "2.8"
-      RNG: "2053"
+      BATCH: "3.2"
+      RNG: "6473"
       WARM: "2"
       ISOLATE: "1"
       RAW: "0"
+      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW webpack/jW gospaces/jW gomini/jW electronmini/jW twittermini/jW go/skip go/jD go/jS wordpress/skip wordpress/dom citm_catalog/dom bitwarden/dom bitwarden/jD bitwarden/jS cldr/skip emoji/skip"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          repository: samuelcolvin/json-cases
-          ref: b8990028f7433dacde859a002c8283e45c13767c
-          persist-credentials: false
-          path: json-cases
       - run: |
           uname -m
           lscpu | head -20
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
           rustc -vV
           python3 lab/docs.py
           python3 lab/formats.py
-          python3 lab/extra.py
-          bash lab/native.sh
+          python3 lab/extra.py wordpress wptheme gutenberg webpack
+          if [[ $MODE == pgo_hold ]]; then export TRAIN=held.txt; fi
+          bash lab/compile.sh "$MODE"
+          for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
+      - run: python3 lab/measure.py "$MODE"
