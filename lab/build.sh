@@ -20,7 +20,7 @@ exe="$out/target/$host/release/jsolo"
 build() {
     RUSTFLAGS="-Clinker-flavor=gcc -Clinker=$PWD/link.sh $1" cargo build --release --target "$host" --locked -j3
 }
-for v in ${VARS:-base short low after};do
+for v in ${VARS:-base short ascii both first};do
     unset DEST
     src=../source/crates/jiter/src
     cp ../crates/jiter/src/{parse,string_decoder}.rs "$src/"

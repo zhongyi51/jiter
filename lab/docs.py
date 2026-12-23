@@ -8,6 +8,8 @@ for src in (b/'data').glob('*.json.xz'):
 for key in ['true_object','medium_response','string_array','unicode_dense']:
  shutil.copy(b/(key+'.json'),p/(key+'.json'))
 urls={
+'freecad':'FreeCAD/FreeCAD/main/src/Mod/BIM/Presets/ifc_products_IFC4.json',
+'dicom':'Slicer/Slicer/main/Modules/Loadable/Terminologies/Resources/SegmentationCategoryTypeModifier-DICOM-Master.term.json',
 'bitwarden':'bitwarden/clients/b10107cf332fc78f2cd91126d124881a11d36848/package-lock.json',
 'electron':'electron-react-boilerplate/electron-react-boilerplate/e5b8242d8b21a4290c3a1f18ae3b64167e9de04a/package-lock.json',
 'vscode':'microsoft/vscode/1.100.0/package-lock.json',

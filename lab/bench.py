@@ -4,12 +4,12 @@ cfg = sys.argv[1]
 os.sched_setaffinity(0, {min(os.sched_getaffinity(0))})
 gold=json.loads(Path('lab/answers.json').read_text())
 cases=[(k,m) for k in ('go','twitter','electron') for m in ('jW','jS','jD','skip','dom') if k!='go' or m not in ('jD','jS')]
-cases += [(k,'jW') for k in ['gospaces','gomini','electronmini','twittermini','vscode','bitwarden','citm_catalog','canada']]
+cases += [(k,'jW') for k in ['gospaces','gomini','electronmini','twittermini','vscode','bitwarden','citm_catalog','canada','freecad','dicom','arm64','unicode_dense','string_array']]
 cases=[c for c in cases if Path('data/'+c[0]+'.json').exists()]
 for k in sorted(set(k for k,m in cases)):
     b=Path('data/'+k+'.json').read_bytes()
     print('INPUT',k,len(b),b.count(b'\t'),b.count(b'\n'),hashlib.sha256(b).hexdigest())
-variants=os.getenv('VARS','base short low after').split()
+variants=os.getenv('VARS','base short ascii both first').split()
 variants.insert(1,'aa')
 print('VARS',*variants)
 checks={}
