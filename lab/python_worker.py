@@ -1,4 +1,4 @@
-"""Parse a single workload per worker, with imports and validation outside the timed loop."""
+"""Parse one or multiple inputs per worker, with imports and validation outside the timed loop."""
 import gc
 import json
 import sys
@@ -16,10 +16,11 @@ def measure(data,mode,reps):
     for _ in range(reps):
         parse(data,cache_mode=mode)
     return time.perf_counter_ns()-start
-case=None
+cases={}
 for line in sys.stdin:
     mode,doc,n,_,_=line.split()
-    if case is None:
+    case=doc,mode
+    if case not in cases:
         data=Path('data',doc+'.json').read_bytes()
         expected=json.loads(data)
         obj=jiter.from_json(data,cache_mode=mode)
@@ -27,8 +28,8 @@ for line in sys.stdin:
         size=len(obj)
         del obj,expected
         gc.collect()
-        case=doc,mode
-    assert case==(doc,mode)
+        cases[case]=data,size
+    data,size=cases[case]
     n=int(n)
     elapsed=measure(data,mode,n)
     print(elapsed,size,0,len(data),n*len(data),flush=True)
