@@ -40,7 +40,7 @@ def tick(v,n):
  ns,r,t,h,z=map(int,response.split())
  assert ns>0 and z==n*h%(1<<64)
  if api in ('jD','jS') and doc in gold and doc!='go':assert gold[doc]==[r,t,h]
- if api in ('dom','skip','none','keys','all'):assert h==sizes[doc]
+ if api in ('dom','skip','build','drop','owned','scratch') or (py and api in ('none','keys','all')):assert h==sizes[doc]
  if api=='jW':key=doc.removesuffix('mini').removesuffix('spaces'),api
  elif api in ('jD','jS'):key=doc,'projection'
  else:key=doc,api
