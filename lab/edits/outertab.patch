@@ -1,0 +1,41 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -288,18 +288,26 @@
+     // mutants-timeout: `with 1` the parser never finishes
+     const SPACES: u64 = u64::from_le_bytes([b' '; 8]);
+ 
+-    while let Some(b' ' | b'\r' | b'\t' | b'\n') = data.get(index) {
+-        // mutants-timeout: `+= with *=` the parser never finishes
+-        index += 1;
+-        while let Some(chunk) = data.get(index..index + 8) {
+-            // mutants-equivalent: `^ with |` the spaces are then skipped a byte at a time
+-            let not_spaces = u64::from_le_bytes(chunk.try_into().unwrap()) ^ SPACES;
+-            if not_spaces != 0 {
+-                // mutants-timeout: `+= with -=`, `+= with *=` the parser never finishes
+-                index += (not_spaces.trailing_zeros() / 8) as usize;
+-                break;
+-            }
+-            index += 8;
++    loop {
++        while let Some(b' ' | b'\r' | b'\n') = data.get(index) {
++            // mutants-timeout: `+= with *=` the parser never finishes
++            index += 1;
++            while let Some(chunk) = data.get(index..index + 8) {
++                // mutants-equivalent: `^ with |` the spaces are then skipped a byte at a time
++                let not_spaces = u64::from_le_bytes(chunk.try_into().unwrap()) ^ SPACES;
++                if not_spaces != 0 {
++                    // mutants-timeout: `+= with -=`, `+= with *=` the parser never finishes
++                    index += (not_spaces.trailing_zeros() / 8) as usize;
++                    break;
++                }
++                index += 8;
++            }
++        }
++        if data.get(index) != Some(&b'\t') {
++            break;
++        }
++        while data.get(index) == Some(&b'\t') {
++            index += 1;
+         }
+     }
+     index
