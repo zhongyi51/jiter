@@ -1,0 +1,15 @@
+--- a/crates/jiter/src/simd/x86_64.rs
++++ b/crates/jiter/src/simd/x86_64.rs
+@@ -187,7 +187,11 @@
+             // the vector to general register move on the path to the returned index, which is
+             // cheap here (`pmovmskb`), unlike on aarch64, where the scan is scalar for that reason.
+             let mut pos = special.trailing_zeros() as usize;
+-            if !byte_chunk[pos].is_ascii() {
++            let quotes = mask_to_u32(simd_eq_16(byte_vec, QUOTE_16));
++            if quotes & (1 << pos) != 0 {
++                return Ok((StringChunk::StringEnd, ascii_only, index + pos));
++            }
++            if mask_to_u32(byte_vec) & (1 << pos) != 0 {
+                 // The first special byte is non-ASCII, which does not stop the scan: look for a
+                 // stop byte in the same chunk, and move on to the next chunk if there is none.
+                 ascii_only = false;

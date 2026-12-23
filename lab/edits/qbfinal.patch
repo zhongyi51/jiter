@@ -1,0 +1,13 @@
+--- a/crates/jiter/src/simd/x86_64.rs
++++ b/crates/jiter/src/simd/x86_64.rs
+@@ -198,6 +198,10 @@
+                 }
+                 pos = stop.trailing_zeros() as usize;
+             }
++            let quotes = mask_to_u32(simd_eq_16(byte_vec, QUOTE_16));
++            if quotes & (1 << pos) != 0 {
++                return Ok((StringChunk::StringEnd, ascii_only, index + pos));
++            }
+             index += pos;
+             return match byte_chunk[pos] {
+                 b'"' => Ok((StringChunk::StringEnd, ascii_only, index)),

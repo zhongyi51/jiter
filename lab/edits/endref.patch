@@ -1,0 +1,11 @@
+--- a/crates/jiter/src/simd/x86_64.rs
++++ b/crates/jiter/src/simd/x86_64.rs
+@@ -169,7 +169,7 @@
+     mut ascii_only: bool,
+     allow_partial: bool,
+ ) -> Result<(StringChunk, bool, usize), JsonError> {
+-    let remaining = data.get(index..).unwrap_or_default();
++    let remaining = &data[index.min(data.len())..];
+     let (chunks, _) = remaining.as_chunks::<SIMD_STEP>();
+     for byte_chunk in chunks {
+         let byte_vec = load_slice(byte_chunk);

@@ -1,0 +1,14 @@
+--- a/crates/jiter/src/simd/x86_64.rs
++++ b/crates/jiter/src/simd/x86_64.rs
+@@ -169,9 +169,8 @@
+     mut ascii_only: bool,
+     allow_partial: bool,
+ ) -> Result<(StringChunk, bool, usize), JsonError> {
+-    let remaining = data.get(index..).unwrap_or_default();
+-    let (chunks, _) = remaining.as_chunks::<SIMD_STEP>();
+-    for byte_chunk in chunks {
++    while let Some(byte_chunk) = data.get(index..index + SIMD_STEP) {
++        let byte_chunk: &[u8; SIMD_STEP] = byte_chunk.try_into().unwrap();
+         let byte_vec = load_slice(byte_chunk);
+ 
+         // While the string is still ASCII the mask also marks non-ASCII bytes, so that the flag
