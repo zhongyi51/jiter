@@ -1,9 +1,10 @@
 import os,re,sys,subprocess as sp,collections
 from pathlib import Path
 def short(s):
+ if 'object_key' in s:return 'obj'
  if 'decode_key' in s:return 'dkey'
  if 'StringDecoderRange' in s and 'decode' in s:return 'range'
- if 'StringDecoder' in s and 'decode' in s:return 'string'
+ if 'StringDecoder' in s and '::decode' in s:return 'string'
  if 'take_value_recursive' in s:return 'tree'
  if 'object_key' in s:return 'obj'
  if 'take_value_skip' in s:return 'skip'

@@ -12,22 +12,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: ["release", "thin", "pgo", "pgo_hold"]
-        os: ["ubuntu-24.04-arm"]
+        mode: ["release", "fat", "pgo"]
+        os: ["ubuntu-24.04-arm", "ubuntu-24.04"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base head32 headout signed branch cleanmask neon neons neonout hotkey"
-      LAYOUTS: "59 179 287 499 691 1163"
-      ROUNDS: "10"
+      VARS: "base key post both"
+      LAYOUTS: "149 233 619 929 1249 1321"
+      ROUNDS: "14"
       SUITE: "arm"
-      BATCH: "2.7"
-      RNG: "653"
-      WARM: "1"
+      BATCH: "3.35"
+      RNG: "2581"
+      WARM: "2"
       ISOLATE: "1"
       RAW: "0"
-      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip"
+      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip go/skip gospaces/jW gomini/jW electronmini/jW twittermini/jW"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -39,7 +39,8 @@ jobs:
           rustc -vV
           python3 lab/docs.py
           python3 lab/formats.py
-          if [[ $MODE == pgo_hold ]]; then export TRAIN=held.txt; fi
-          bash lab/compile.sh "$MODE"
-          for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
+          python3 lab/gate.py
+          VARS=gate bash lab/compile.sh "$MODE"
+          python3 lab/profile.py "out/$MODE/gate"
+          for f in out/$MODE/gate out/$MODE/gate.[0-9]*; do echo "SUM $(sha256sum "$f")"; done
       - run: python3 lab/measure.py "$MODE"
