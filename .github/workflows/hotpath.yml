@@ -12,22 +12,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: ["release", "thin", "pgo"]
-        os: ["ubuntu-24.04"]
+        mode: ["release", "thin", "fat", "pgo"]
+        os: ["ubuntu-24.04-arm", "ubuntu-24.04"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base qbit qlow qtz qbytes qpeek qbfinal endref chunks guardend"
-      LAYOUTS: "53 177 439 631 967 1297"
-      ROUNDS: "10"
+      VARS: "base"
+      LAYOUTS: "191 239 617 1201 1307 2459 4391 7193"
+      ROUNDS: "14"
       SUITE: "arm"
-      BATCH: "2.8"
-      RNG: "8291"
-      WARM: "1"
+      BATCH: "3.55"
+      RNG: "4153"
+      WARM: "2"
       ISOLATE: "1"
-      RAW: "0"
-      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip twittermini/jW electronmini/jW unicode_dense/jW string_array/jW cldr/skip emoji/skip"
+      RAW: "1"
+      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW gospaces/jW gomini/jW electronmini/jW twittermini/jW go/skip go/jD go/jS wordpress/skip wordpress/dom citm_catalog/dom bitwarden/dom bitwarden/jD bitwarden/jS"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -39,6 +39,13 @@ jobs:
           rustc -vV
           python3 lab/docs.py
           python3 lab/formats.py
+          python3 lab/extra.py 
+          if [[ $(uname -m) == aarch64 ]]; then
+            export VARS="base spaceword signedbyte spaceword+signedbyte"
+          else
+            export VARS="base spaceword+signedbyte"
+          fi
+          echo "VARS=$VARS" >> "$GITHUB_ENV"
           bash lab/compile.sh "$MODE"
           for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
       - run: python3 lab/measure.py "$MODE"
