@@ -1,0 +1,10 @@
+[package]
+name="jsolo"
+version="0.1.0"
+edition="2024"
+[dependencies]
+jiter={path="../source/crates/jiter", default-features=false}
+[features]
+default = ["big"]
+big = ["jiter/num-bigint"]
+[workspace]
