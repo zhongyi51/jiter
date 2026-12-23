@@ -1,0 +1,74 @@
+{
+  "kube": [
+    "kubernetes/kubernetes",
+    "be76cbd32f695f73cd87d6a281b454be1706d056",
+    "api/openapi-spec/swagger.json",
+    "3206d5a02251f0d804a183e11d1141171aeecb23"
+  ],
+  "ghapi": [
+    "github/rest-api-description",
+    "969698b2f8d0d511d3ed208a3868d0772d4f5df6",
+    "descriptions/api.github.com/api.github.com.json",
+    "b6236f4abf9c9a858789b355753aa42cb022bae9"
+  ],
+  "vscodegit": [
+    "microsoft/vscode-loc",
+    "08d3d9bcc308ad3acbc578ddbf13a5e0e25567ce",
+    "i18n/vscode-language-pack-zh-hans/translations/extensions/vscode.git.i18n.json",
+    "3d23b6a8921a338b09cbc28f1cd5545e4229489b"
+  ],
+  "emojimap": [
+    "github/gemoji",
+    "fadaeaf1f1a9be82b321316a6c5502e43138b2f6",
+    "db/emoji.json",
+    "65d4c8db9b110c241c7238ac0b0bbae6f8e6d0d7"
+  ],
+  "tsmsg": [
+    "microsoft/TypeScript",
+    "c63de15a992d37f0d6cec03ac7631872838602cb",
+    "src/compiler/diagnosticMessages.json",
+    "0e60926c93d503989749ef2a219aef88b6c46331"
+  ],
+  "pixi": [
+    "pixijs/pixijs",
+    "faa85b9db4656c4cfcca7ad21a2d0049b18ff85b",
+    "package-lock.json",
+    "f525fd1b3c97aef62145f749700caf8f7d302190"
+  ],
+  "icons": [
+    "simple-icons/simple-icons",
+    "8bfa5320cbdd23ae5160ec5bb74e8464d1f48480",
+    "data/simple-icons.json",
+    "8cbc0687fbadea74813be57730cacc5467d6399c"
+  ],
+  "ruff": [
+    "astral-sh/ruff",
+    "347e3cad77b516f71a54368f41f4488f5d70ce34",
+    "ruff.schema.json",
+    "dac217b9ef559bd691990c33f8997b2a53dc79ec"
+  ],
+  "pyright": [
+    "microsoft/pyright",
+    "c952004ff3de3caeebb5d9a46666633f94545551",
+    "packages/pyright-internal/src/localization/package.nls.fr.json",
+    "1118f6872d814749225b28b4a40fd8eed2aec851"
+  ],
+  "awsapi": [
+    "boto/botocore",
+    "92040151e79dd187dcf28365b543a38deae3e910",
+    "botocore/data/s3/2006-03-01/service-2.json",
+    "fb69513a7e48e8df76835db6d2791b66073af247"
+  ],
+  "nczh": [
+    "nextcloud/server",
+    "d4372443a90b294a4adf6827249591dfbcdc96be",
+    "apps/files/l10n/zh_CN.json",
+    "c8cb0b8f4ac0d29d35fcdf668097d5b03d9bd49d"
+  ],
+  "ncde": [
+    "nextcloud/server",
+    "d4372443a90b294a4adf6827249591dfbcdc96be",
+    "core/l10n/de.json",
+    "f771376db16f3b5a72ba87f518ca3561b1828afd"
+  ]
+}

@@ -1,0 +1,82 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -224,10 +224,14 @@
+     }
+ 
+     /// private method to get an object key, then consume the colon which should follow
++    #[cfg_attr(all(target_arch = "aarch64", target_endian = "little"), inline(always))]
+     fn object_key<'t, D: AbstractStringDecoder<'t, 'j>>(&mut self, tape: &'t mut Tape) -> Result<D::Output, JsonError>
+     where
+         'j: 't,
+     {
++        #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
++        let (output, index) = D::decode_key(self.data, self.index, tape)?;
++        #[cfg(not(all(target_arch = "aarch64", target_endian = "little")))]
+         let (output, index) = D::decode(self.data, self.index, tape, false)?;
+         self.index = index;
+         if let Some(next) = self.eat_whitespace() {
+--- a/crates/jiter/src/string_decoder.rs
++++ b/crates/jiter/src/string_decoder.rs
+@@ -21,6 +21,11 @@
+         tape: &'t mut Tape,
+         allow_partial: bool,
+     ) -> Result<(Self::Output, usize), JsonError>;
++
++    #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
++    fn decode_key(data: &'j [u8], index: usize, tape: &'t mut Tape) -> Result<(Self::Output, usize), JsonError> {
++        Self::decode(data, index, tape, false)
++    }
+ }
+ 
+ pub struct StringDecoder;
+@@ -113,6 +118,17 @@
+     'j: 't,
+ {
+     type Output = StringOutput<'t, 'j>;
++
++    #[cfg(all(target_arch = "aarch64", target_endian = "little"))]
++    fn decode_key(data: &'j [u8], index: usize, tape: &'t mut Tape) -> Result<(Self::Output, usize), JsonError> {
++        let start = index + 1;
++        if let Some(len) = crate::simd::ascii_key_len(&data[start..]) {
++            let key = to_str(&data[start..start + len], true, start, false)?;
++            // SAFETY: the mask identified a quote as the first non-simple ASCII byte.
++            return Ok((unsafe { StringOutput::data(key, true) }, start + len + 1));
++        }
++        Self::decode(data, index, tape, false)
++    }
+ 
+     fn decode(
+         data: &'j [u8],
+--- a/crates/jiter/src/simd/mod.rs
++++ b/crates/jiter/src/simd/mod.rs
+@@ -7,6 +7,8 @@
+ #[cfg(target_arch = "x86_64")]
+ mod x86_64;
+ 
++#[cfg(all(target_arch = "aarch64", target_endian = "little"))]
++pub(crate) use aarch64::ascii_key_len;
+ pub(crate) use fallback_int::decode_int_chunk as decode_int_chunk_small;
+ pub(crate) use number::{NumberChunk, decode_number_chunk};
+ 
+--- a/crates/jiter/src/simd/aarch64.rs
++++ b/crates/jiter/src/simd/aarch64.rs
+@@ -244,6 +244,19 @@
+ // values below 32 are control characters
+ const CONTROL_16: SimdVecu8_16 = simd_const!([32u8; 16]);
+ 
++#[inline]
++pub(crate) fn ascii_key_len(data: &[u8]) -> Option<usize> {
++    for (i, chunk) in data.as_chunks::<SIMD_STEP>().0.iter().enumerate() {
++        // SAFETY: all supported aarch64 targets support neon intrinsics.
++        let mask = unsafe { mask_to_u64(string_ascii_mask(load_slice(chunk))) };
++        if mask != 0 {
++            let p = chunk.iter().position(|&byte| !JSON_ASCII[byte as usize])?;
++            return (chunk[p] == b'"').then_some(i * SIMD_STEP + p);
++        }
++    }
++    None
++}
++
+ #[inline(always)]
+ pub(crate) fn decode_string_chunk(
+     data: &[u8],

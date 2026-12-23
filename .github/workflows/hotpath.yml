@@ -8,39 +8,30 @@ jobs:
   compare:
     if: github.repository == 'zhongyi51/jiter'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 65
+    timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
-        mode: ["py_fat", "py_pgo"]
+        mode: ["release", "thin", "fat", "pgo", "pgo_hold"]
         os: ["ubuntu-24.04-arm"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base wsfinal+signedbyte wsfinal+signedbyte+armhint wsfinal+signedbyte+armhot"
-      LAYOUTS: "139 383 463 839 1231 2311 3391 4871"
-      ROUNDS: "14"
+      VARS: "base wsfinal+signedbyte wsfinal+signedbyte+skey wsfinal+signedbyte+fkey wsfinal+signedbyte+fkey16 wsfinal+signedbyte+armblocks wsfinal+signedbyte+nkey wsfinal+signedbyte+akey wsfinal+signedbyte+bkey"
+      LAYOUTS: "431 1019 1747 2569 4127 6043"
+      ROUNDS: "10"
       SUITE: "arm"
-      BATCH: "4.1"
-      RNG: "14731"
-      WARM: "3"
-      ISOLATE: "0"
-      PY_RELINK: "1"
-      PY_FIXED: "0"
+      BATCH: "3.0"
+      RNG: "643138"
+      WARM: "2"
+      ISOLATE: "1"
       RAW: "1"
-      CASES: "go/keys twitter/keys electron/keys vscode/keys bitwarden/keys citm_catalog/keys canada/keys freecad/keys arm64/keys dicom/keys emoji/keys cldr/keys mime/keys perfmon/keys idna/keys wordpress/keys wptheme/keys gutenberg/keys godot/keys webpack/keys kanji/keys vsczh/keys grafja/keys ctzn/keys cldrja/keys npm/keys jquery/keys leaflet/keys cars/keys world/keys vsru/keys nodered/keys grafde/keys twitter/all twitter/none electron/all electron/none go/all go/none citm_catalog/all citm_catalog/none grafja/all grafja/none twittermini/keys electronmini/keys gospaces/keys twittercrlf/keys"
+      CASES: "kube/jW ghapi/jW vscodegit/jW emojimap/jW tsmsg/jW pixi/jW icons/jW ruff/jW pyright/jW awsapi/jW nczh/jW ncde/jW kube/dom ghapi/dom vscodegit/dom emojimap/dom tsmsg/dom pixi/dom icons/dom ruff/dom pyright/dom awsapi/dom nczh/dom ncde/dom twitter/jW go/jW electron/jW nodered/jW vsczh/jW vsru/jW grafja/jW dicom/jW bitwarden/jW emoji/jW cldr/jW cldrja/jW mime/jW twitter/dom electron/dom twitter/jD twitter/jS twitter/jV electron/jD electron/jS electron/jV tsmsg/skip"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        if: matrix.mode == 'py_pgo'
-        with:
-          repository: samuelcolvin/json-cases
-          ref: b8990028f7433dacde859a002c8283e45c13767c
-          persist-credentials: false
-          path: json-cases
       - run: |
           uname -m
           lscpu | head -20
@@ -51,6 +42,8 @@ jobs:
           python3 lab/formats.py
           python3 lab/endings.py
           python3 lab/extra.py --locales --holdout
-          bash lab/wheels.sh
-          for v in $VARS; do python3 lab/profile.py "$(find "out/$MODE/$v" -name '*.so'|head -1)"; done
-      - run: PY_WHEEL=1 python3 lab/measure.py "$MODE"
+          python3 lab/keydocs.py
+          if [[ $MODE == pgo_hold ]];then export TRAIN=held.txt;fi
+          bash lab/compile.sh "$MODE"
+          for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
+      - run: python3 lab/measure.py "$MODE"
