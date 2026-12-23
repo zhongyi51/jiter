@@ -196,10 +196,7 @@ fn walk(j: &mut Jiter, p: Peek, s: &mut S) {
         Peek::True | Peek::False => s.add(2 + j.known_bool(p).unwrap() as u64),
         Peek::String => s.string(j.known_str().unwrap()),
         _ => {
-            let NumberInt::Int(i) = j.known_int(p).unwrap() else {
-                panic!()
-            };
-            s.add(10 + i as u64)
+            match j.known_number(p).unwrap(){jiter::NumberAny::Int(NumberInt::Int(i))=>s.add(10+i as u64),jiter::NumberAny::Float(x)=>s.add(10+x.to_bits()),_=>panic!()}
         }
     }
 }

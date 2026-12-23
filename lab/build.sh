@@ -8,7 +8,7 @@ if [[ $cfg = fat ]];then export CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELE
 out=$PWD/out/$cfg
 mkdir -p "$out"
 export LLDBIN=$(rustc --print sysroot)/lib/rustlib/$host/bin/gcc-ld
-export SEEDS=${SEEDS:-16}
+export SEEDS=${SEEDS:-8}
 chmod +x lab/link.sh
 cd lab
 mkdir -p ../source
@@ -20,11 +20,12 @@ exe="$out/target/$host/release/jsolo"
 build() {
     RUSTFLAGS="-Clinker-flavor=gcc -Clinker=$PWD/link.sh $1" cargo build --release --target "$host" --locked -j3
 }
-for v in base hint flag both some keys;do
+for v in ${VARS:-base scalar gate gate2 pair wide hybrid line combo tabs};do
     unset DEST
     src=../source/crates/jiter/src
     cp ../crates/jiter/src/{parse,string_decoder}.rs "$src/"
-    if [[ $v != base ]];then patch -p1 -d ../source <"$v.patch";fi
+    patch -p1 -d ../source <keys.patch
+    python3 variants.py "$v"
     touch "$src/lib.rs" src/main.rs
     sha256sum "$src"/{parse,string_decoder}.rs
     if [[ $cfg = *pgo ]];then
@@ -40,9 +41,10 @@ for v in base hint flag both some keys;do
         build ""
     fi
     cp "$exe" "$out/$v"
-    python3 check-code.py "$out/$v"
+    size "$out/$v" | awk -v v="$v" 'NR==2{print "TEXT",v,$1}'
+    nm -SC "$out/$v" | awk -v v="$v" '/::skip_whitespace$/{print "SIZE",v,$2}' 
     test -f "$out/$v.$SEEDS"
     for f in "$out/$v" "$out/$v".[0-9]*;do
-        nm -Cn "$f" | awk -v f="${f##*/}" '/JiterMapAccess.*step$|::take_value_skip_recursive$|::next_key$|jsolo::main$/ {print "SYMBOL",f,$1,$3}'
+        nm -Cn "$f" | awk -v f="${f##*/}" '/::skip_whitespace$|jsolo::main$/ {print "SYMBOL",f,$1,$3}'
     done
 done

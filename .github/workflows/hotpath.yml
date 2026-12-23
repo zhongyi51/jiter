@@ -1,4 +1,4 @@
-name: Compare ordinary object_first inline and compact string output
+name: Ablate whitespace and separator handling on real documents
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -27,5 +27,6 @@ jobs:
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
           rustc -vV
           python3 lab/docs.py
+          python3 lab/formats.py
           bash lab/build.sh "$MODE"
       - run: python3 lab/bench.py "$MODE"
