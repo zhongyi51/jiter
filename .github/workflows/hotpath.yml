@@ -6,41 +6,31 @@ permissions:
   contents: read
 jobs:
   compare:
+    name: compare (${{ matrix.mode }}, ${{ matrix.os }}, ${{ matrix.toolchain }})
     if: github.repository == 'zhongyi51/jiter'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 65
+    timeout-minutes: 49
     strategy:
       fail-fast: false
       matrix:
-        mode: ["py_fat", "py_pgo"]
-        os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
-        toolchain: ["1.100.1"]
+        include: [{"mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.88.0"}, {"mode": "pgo_mix", "os": "ubuntu-24.04", "toolchain": "1.88.0"}, {"mode": "release", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "thin", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "fat", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "pgo_mix", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.88.0"}, {"mode": "pgo_mix", "os": "ubuntu-24.04-arm", "toolchain": "1.88.0"}, {"mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "thin", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "fat", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "pgo_mix", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base wsfinal+signedbyte wsfinal+signedbyte+hot wsfinal+signedbyte+vstep wsfinal+signedbyte+hot+vstep"
-      LAYOUTS: "479 983 2237 3407 5273 6011 7621 9479"
+      VARS: "base wsfinal+signedbyte wsfinal+signedbyte+vwrap wsfinal+signedbyte+vstep wsfinal+signedbyte+hot wsfinal+signedbyte+hot+vstep"
+      LAYOUTS: "113 373 773 1231 1933 2791 4007 8179"
       ROUNDS: "14"
       SUITE: "arm"
-      BATCH: "4.2"
-      RNG: "838123"
+      BATCH: "3.6"
+      RNG: "20439"
       WARM: "2"
       ISOLATE: "0"
-      PY_RELINK: "1"
-      PY_FIXED: "0"
       RAW: "1"
-      CASES: "go/keys wordpress/keys wptheme/keys gutenberg/keys godot/keys twitter/keys electron/keys vscode/keys bitwarden/keys citm_catalog/keys canada/keys freecad/keys arm64/keys dicom/keys emoji/keys cldr/keys mime/keys perfmon/keys idna/keys webpack/keys kanji/keys vsczh/keys grafja/keys ctzn/keys cldrja/keys npm/keys jquery/keys leaflet/keys cars/keys world/keys vsru/keys nodered/keys grafde/keys kube/keys ghapi/keys vscodegit/keys emojimap/keys tsmsg/keys pixi/keys icons/keys ruff/keys pyright/keys awsapi/keys nczh/keys ncde/keys tsde/keys tszh/keys twitter/all twitter/none electron/all electron/none go/all go/none grafja/all grafja/none ncde/all ncde/none tszh/all tszh/none citm_catalog/all citm_catalog/none"
+      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW gomini/jW go/skip go/jD go/jS wordpress/dom citm_catalog/dom bitwarden/dom bitwarden/jD bitwarden/jS vsczh/jW grafja/jW ctzn/jW cldrja/jW npm/jW jquery/jW leaflet/jW cars/jW world/jW vsru/jW nodered/jW grafde/jW vsczh/dom grafja/dom cldrja/dom kube/jW ghapi/jW vscodegit/jW emojimap/jW tsmsg/jW pixi/jW icons/jW ruff/jW pyright/jW awsapi/jW nczh/jW ncde/jW kube/dom ghapi/dom vscodegit/dom emojimap/dom tsmsg/dom pixi/dom icons/dom ruff/dom pyright/dom awsapi/dom nczh/dom ncde/dom tsde/jW tszh/jW tsde/dom tszh/dom"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        if: matrix.mode == 'py_pgo'
-        with:
-          repository: samuelcolvin/json-cases
-          ref: b8990028f7433dacde859a002c8283e45c13767c
-          persist-credentials: false
-          path: json-cases
       - run: |
           uname -m
           lscpu | head -20
@@ -53,6 +43,14 @@ jobs:
           python3 lab/extra.py --locales --holdout
           python3 lab/keydocs.py
           python3 lab/longkeys.py
-          bash lab/wheels.sh
-          for v in $VARS; do python3 lab/profile.py "$(find "out/$MODE/$v" -name '*.so'|head -1)"; done
-      - run: PY_WHEEL=1 python3 lab/measure.py "$MODE"
+          if [[ $MODE == pgo_mix ]];then
+            export TRAIN=mixed.txt
+            cp data/train.txt data/mixed.txt
+            for doc in electron twitter citm_catalog canada medium_response; do
+              echo "jW $doc 12 0 none" >> data/mixed.txt
+              echo "jV $doc 12 0 none" >> data/mixed.txt
+            done
+          fi
+          bash lab/compile.sh "$MODE"
+          for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
+      - run: python3 lab/measure.py "$MODE"
