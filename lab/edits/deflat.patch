@@ -1,0 +1,10 @@
+--- a/crates/jiter/src/value.rs
++++ b/crates/jiter/src/value.rs
+@@ -866,6 +866,7 @@
+ 
+ /// like `take_value`, but nothing is returned, should be faster than `take_value`, useful when you don't care
+ /// about the value, but just want to consume it
++#[inline]
+ pub(crate) fn take_value_skip(
+     peek: Peek,
+     parser: &mut Parser,

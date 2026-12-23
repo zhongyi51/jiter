@@ -1,0 +1,69 @@
+--- a/crates/jiter/src/serde.rs
++++ b/crates/jiter/src/serde.rs
+@@ -280,6 +280,18 @@
+     /// Leave a nested array/object.
+     fn leave(&mut self) {
+         self.depth -= 1;
++    }
++
++    fn skip_value(&mut self) -> Result<(), JsonError> {
++        let peek = self.parser.peek()?;
++        let recursion_limit = self.skip_recursion_budget();
++        take_value_skip(
++            peek,
++            &mut self.parser,
++            &mut self.tape,
++            recursion_limit,
++            self.allow_inf_nan,
++        )
+     }
+ 
+     /// Remaining depth budget for [`take_value_skip`] (`u8`-limited); `u8::MAX` when disabled.
+@@ -418,15 +430,7 @@
+ 
+     /// Skip the next value without decoding it.
+     fn deserialize_ignored_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+-        let peek = self.parser.peek()?;
+-        let recursion_limit = self.skip_recursion_budget();
+-        take_value_skip(
+-            peek,
+-            &mut self.parser,
+-            &mut self.tape,
+-            recursion_limit,
+-            self.allow_inf_nan,
+-        )?;
++        self.skip_value()?;
+         visitor.visit_unit()
+     }
+ 
+@@ -613,7 +617,7 @@
+     /// The next key, with its colon consumed, or `None` (consuming `}`) at the end.
+     fn step(&mut self) -> Result<Option<StringOutput<'_, 'de>>, Error> {
+         if std::mem::take(&mut self.pending_value) {
+-            <de::IgnoredAny as de::Deserialize>::deserialize(&mut *self.de)?;
++            self.de.skip_value()?;
+         }
+         let output = if std::mem::take(&mut self.first) {
+             self.de.parser.object_first::<StringDecoder>(&mut self.de.tape)?
+@@ -638,6 +642,12 @@
+     }
+ }
+ 
++#[cold]
++#[inline(never)]
++fn missing_key() -> Error {
++    de::Error::custom("map value requested without a key")
++}
++
+ impl<'de> MapAccess<'de> for &mut JiterMapAccess<'_, 'de> {
+     type Error = Error;
+ 
+@@ -652,7 +662,7 @@
+ 
+     fn next_value_seed<V: de::DeserializeSeed<'de>>(&mut self, seed: V) -> Result<V::Value, Self::Error> {
+         if !std::mem::take(&mut self.pending_value) {
+-            return Err(de::Error::custom("map value requested without a key"));
++            return Err(missing_key());
+         }
+         seed.deserialize(&mut *self.de)
+     }

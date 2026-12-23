@@ -1,4 +1,4 @@
-name: Check decoding of continuation bytes on ARM64
+name: Isolate the cost of ignored fields in Jiter Serde consumers
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -13,10 +13,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"client":"check","mode":"mutate","os":"ubuntu-24.04-arm","toolchain":"1.100.1"}]
+        include: [{"client": "schema", "mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "thin", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "fat", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo_mix", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "check", "mode": "mutate", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "release", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "thin", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "fat", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo_mix", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "check", "mode": "mutate", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "tree", "mode": "fat", "os": "ubuntu-24.04", "toolchain": "1.100.1"}]
     env:
-      MODE: ${{ matrix.mode }}
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
+      MODE: ${{ matrix.mode }}
+      CLIENT: ${{ matrix.client }}
+      LAYOUTS: "367 593 1061 1483 2621 3541 4253 6673"
+      ROUNDS: "8"
+      PASSES: "3"
+      BATCH: "3.6"
+      RNG: "181339"
+      WARM: "2"
+      ISOLATE: "1"
+      RAW: "1"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -37,14 +46,59 @@ jobs:
           lscpu | head -20
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
           rustc -vV
-          rustup component add rustfmt clippy
-          export VARS="base npairguard"
-          python3 lab/neon_guard.py
-          export TEST_PATCHES="npairguard"
-          bash lab/mutate.sh
-          export JSON_CASES=$PWD/json-cases
-          cargo fmt --all --check
-          cargo test --locked -p jiter --features serde --lib continuation_bytes_are_not_ascii | tee target/guard.log
-          grep -q '1 passed' target/guard.log
-          cargo clippy --locked -p jiter --features serde --tests -- -D warnings
-          echo 'VERIFIED native ARM mask regression'
+          if [[ $CLIENT == check ]];then
+            rustup component add clippy rustfmt
+            export JSON_CASES=$PWD/json-cases
+            # Capture the test-only lint from the unmodified source, and compare it to the patched result.
+            lint_allocations() {
+                local label=$1
+                rc=0
+                cargo clippy --locked -q -p jiter --features serde --test allocation -- -D warnings > "$label.lint" 2>&1 || rc=$?
+                if [[ "$rc" -ne 0 ]];then
+                    grep -q 'crates/jiter/tests/allocation.rs:213:' "$label.lint"
+                    grep -q 'crates/jiter/tests/allocation.rs:343:' "$label.lint"
+                fi
+                grep -E '^error:|--> crates/jiter/tests/' "$label.lint" >"$label.lines" || true
+                echo "CHECK test-lint $label $rc $(sha256sum "$label.lines")"
+            }
+            lint_allocations original
+            sed 's/wsfinal+signedbyte+deskip/leafready wsfinal+leafready wsfinal+deskip+deflat wsfinal+decompact/g' lab/skiptest.sh | bash
+            export TEST_PATCHES=leafready
+            if [[ $(uname -m) == aarch64 ]];then export TEST_PATCHES="leafready npairguard";fi
+            bash lab/mutate.sh
+            cargo fmt --all --check
+            cargo clippy --locked -p jiter --features serde -- -D warnings
+            cargo clippy --locked -p jiter --all-features -- -D warnings
+            cargo test --locked -p jiter --features serde -- --test-threads=2
+            if [[ $(uname -m) == aarch64 ]];then
+                cargo test --locked -p jiter --features serde --lib continuation_bytes_are_not_ascii | tee target/guard.log
+                grep -q '1 passed' target/guard.log
+            fi
+            lint_allocations modified
+            cmp original.lines modified.lines
+            echo "VERIFIED identical allocation lint and no library warnings"
+            exit 0
+          fi
+          python3 lab/docs.py
+          python3 lab/pingo.py
+          python3 lab/formats.py
+          python3 lab/endings.py
+          python3 lab/extra.py --locales --holdout
+          if [[ $CLIENT == tree ]];then
+            export VARS="base wsfinal" BENCH=typed FOCUS=scan LOCK_TABLE=1 LOCK_TEXT=1
+            export PASSES=4 ROUNDS=10 BATCH=5.5
+            export LAYOUTS="79 259 1033 1229 1621 2113 2663 2999 3389 4231 4813 6007"
+            export CASES="ctzn/jM electron/jM twitter/jM vscode/jM bitwarden/jM citm_catalog/jM canada/jM idna/jM cldrja/jM vsczh/jM wordpress/jM ctzn/jT electron/jP twitter/jP"
+            bash lab/shadows.sh fat
+            export VARS="base wsfinal shiftbase shiftwsfinal"
+            python3 lab/typed_check.py
+          else
+            export CASES="go/jT electron/jT twitter/jT vscode/jT bitwarden/jT emoji/jT perfmon/jT arm64/jT cars/jT ctzn/jT go/jP electron/jP twitter/jP vscode/jP bitwarden/jP emoji/jP perfmon/jP arm64/jP cars/jP go/jM electron/jM twitter/jM vscode/jM bitwarden/jM emoji/jM perfmon/jM arm64/jM cars/jM ctzn/jM cldrja/jM grafja/jM citm_catalog/jM canada/jM idna/jM world/jM kanji/jM npm/jM go/jI twitter/jI electron/jI idna/jI cldrja/jI canada/jI ctzn/jK electron/jK cldrja/jK kanji/jK grafja/jK twitter/jK"
+            export VARS="base deskip leafready wsfinal+deskip wsfinal+leafready wsfinal+deskip+deflat wsfinal+decompact"
+            bash lab/typed_run.sh
+            for v in $VARS;do
+              nm -SC "out/$MODE/$v" |awk -v v="$v" '/JiterDeserializer.*::skip_value$|::take_value_skip$|::missing_key$|Parser.*::peek$|JiterMapAccess.*::step$/ {print "ASM",v,$1,$2,$NF}'
+              objdump -dC --no-show-raw-insn "out/$MODE/$v" |sed -n '/^[0-9a-f]* .*JiterDeserializer.*::skip_value>:/,/^$/p' |sed "s/^/ASM $v /"
+            done
+          fi
+          python3 lab/replicate.py "$MODE"
