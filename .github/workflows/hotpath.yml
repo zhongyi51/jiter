@@ -12,33 +12,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: ["py_fat", "py_pgo"]
-        os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
+        mode: ["release", "thin", "pgo"]
+        os: ["ubuntu-24.04-arm", "ubuntu-24.04"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base spaceword+signedbyte"
-      LAYOUTS: "43 109 743 1129"
-      ROUNDS: "16"
+      VARS: "base"
+      LAYOUTS: "97 251 367 821 991 1153 1907 2719"
+      ROUNDS: "14"
       SUITE: "arm"
-      BATCH: "5.8"
-      RNG: "4157"
+      BATCH: "3.45"
+      RNG: "4093"
       WARM: "2"
       ISOLATE: "1"
       RAW: "1"
-      CASES: "go/all go/keys go/none wordpress/all wordpress/keys wordpress/none wptheme/all wptheme/keys wptheme/none gutenberg/all gutenberg/keys gutenberg/none twitter/all twitter/keys twitter/none electron/all electron/keys electron/none bitwarden/all bitwarden/keys bitwarden/none vscode/all vscode/keys vscode/none canada/all canada/keys canada/none citm_catalog/all citm_catalog/keys citm_catalog/none cldr/all cldr/keys cldr/none emoji/all emoji/keys emoji/none webpack/all webpack/keys webpack/none freecad/all freecad/keys freecad/none twittermini/all twittermini/keys twittermini/none electronmini/all electronmini/keys electronmini/none"
+      BENCH: "probe"
+      TRAIN: "probe.txt"
+      CASES: "twitter/build twitter/drop twitter/dom twitter/scratch twitter/strings twitter/skip electron/build electron/drop electron/dom electron/scratch electron/strings electron/skip emoji/build emoji/drop emoji/dom emoji/scratch emoji/strings emoji/skip wordpress/build wordpress/drop wordpress/dom wordpress/scratch wordpress/strings wordpress/skip twitter/ranges twittermini/dom electronmini/dom go/dom go/strings go/skip citm_catalog/dom cldr/dom canada/strings bitwarden/dom"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        if: matrix.mode == 'py_pgo'
-        with:
-          repository: samuelcolvin/json-cases
-          ref: b8990028f7433dacde859a002c8283e45c13767c
-          persist-credentials: false
-          path: json-cases
       - run: |
           uname -m
           lscpu | head -20
@@ -46,6 +41,13 @@ jobs:
           rustc -vV
           python3 lab/docs.py
           python3 lab/formats.py
-          python3 lab/extra.py wordpress wptheme gutenberg webpack
-          bash lab/wheels.sh
-      - run: PY_WHEEL=1 python3 lab/measure.py "$MODE"
+          python3 lab/extra.py wordpress
+          if [[ $(uname -m) == aarch64 ]]; then
+            export VARS="base spaceword signedbyte spaceword+signedbyte"
+          else
+            export VARS="base spaceword+signedbyte chunks chunks+spaceword"
+          fi
+          echo "VARS=$VARS" >> "$GITHUB_ENV"
+          bash lab/compile.sh "$MODE"
+          for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
+      - run: python3 lab/measure.py "$MODE"
