@@ -1,0 +1,48 @@
+--- a/crates/jiter/src/serde.rs
++++ b/crates/jiter/src/serde.rs
+@@ -280,6 +280,19 @@
+     /// Leave a nested array/object.
+     fn leave(&mut self) {
+         self.depth -= 1;
++    }
++
++    #[inline]
++    fn skip_value(&mut self) -> Result<(), JsonError> {
++        let peek = self.parser.peek()?;
++        let recursion_limit = self.skip_recursion_budget();
++        take_value_skip(
++            peek,
++            &mut self.parser,
++            &mut self.tape,
++            recursion_limit,
++            self.allow_inf_nan,
++        )
+     }
+ 
+     /// Remaining depth budget for [`take_value_skip`] (`u8`-limited); `u8::MAX` when disabled.
+@@ -418,15 +431,7 @@
+ 
+     /// Skip the next value without decoding it.
+     fn deserialize_ignored_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+-        let peek = self.parser.peek()?;
+-        let recursion_limit = self.skip_recursion_budget();
+-        take_value_skip(
+-            peek,
+-            &mut self.parser,
+-            &mut self.tape,
+-            recursion_limit,
+-            self.allow_inf_nan,
+-        )?;
++        self.skip_value()?;
+         visitor.visit_unit()
+     }
+ 
+@@ -613,7 +618,7 @@
+     /// The next key, with its colon consumed, or `None` (consuming `}`) at the end.
+     fn step(&mut self) -> Result<Option<StringOutput<'_, 'de>>, Error> {
+         if std::mem::take(&mut self.pending_value) {
+-            <de::IgnoredAny as de::Deserialize>::deserialize(&mut *self.de)?;
++            self.de.skip_value()?;
+         }
+         let output = if std::mem::take(&mut self.first) {
+             self.de.parser.object_first::<StringDecoder>(&mut self.de.tape)?
