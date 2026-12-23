@@ -10,6 +10,8 @@ with tempfile.TemporaryDirectory() as d:
     assert go('env','GOVERSION').strip()==b'go1.26.12'
     goroot=go('env','GOROOT').strip()
     b=go('list','-deps','-json','cmd/go').replace(goroot,b'/usr/local/go')
+    # Cross-compiling from arm64 inserts the target directory in the command's output path.
+    b=b.replace(b'"Target": "/usr/local/go/bin/linux_amd64/go"',b'"Target": "/usr/local/go/bin/go"')
     assert b'/workspace/' not in b and b'/home/' not in b and d.encode() not in b
     inp=b'[\n'+b.strip().replace(b'\n}\n{',b'\n},\n{')+b'\n]\n'
     v=json.loads(inp)
