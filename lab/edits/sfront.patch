@@ -1,0 +1,27 @@
+--- a/crates/jiter/src/value.rs
++++ b/crates/jiter/src/value.rs
+@@ -873,11 +873,23 @@
+     recursion_limit: u8,
+     allow_inf_nan: bool,
+ ) -> Result<(), JsonError> {
++    if peek == Peek::String {
++        return parser.consume_string::<StringDecoderRange>(tape, false).map(drop);
++    }
++    take_non_string_skip(peek, parser, tape, recursion_limit, allow_inf_nan)
++}
++
++fn take_non_string_skip(
++    peek: Peek,
++    parser: &mut Parser,
++    tape: &mut Tape,
++    recursion_limit: u8,
++    allow_inf_nan: bool,
++) -> Result<(), JsonError> {
+     match peek {
+         Peek::True => parser.consume_true(),
+         Peek::False => parser.consume_false(),
+         Peek::Null => parser.consume_null(),
+-        Peek::String => parser.consume_string::<StringDecoderRange>(tape, false).map(drop),
+         Peek::Array => {
+             if let Some(next_peek) = parser.array_first()? {
+                 take_value_skip_recursive(next_peek, ARRAY, parser, tape, recursion_limit, allow_inf_nan)
