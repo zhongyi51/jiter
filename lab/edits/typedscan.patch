@@ -1,0 +1,128 @@
+--- a/crates/jiter/src/jiter.rs
++++ b/crates/jiter/src/jiter.rs
+@@ -1,7 +1,7 @@
+ use crate::errors::{DEFAULT_RECURSION_LIMIT, JiterError, JsonType, LinePosition, json_error};
+ use crate::number_decoder::{NumberAny, NumberFloat, NumberInt, NumberRange};
+ use crate::parse::{Parser, Peek};
+-use crate::string_decoder::{StringDecoder, StringDecoderRange, Tape};
++use crate::string_decoder::{KeyDecoder, StringDecoder, StringDecoderRange, Tape};
+ use crate::value::{JsonValue, take_value_borrowed, take_value_owned, take_value_skip};
+ use crate::{JsonError, JsonErrorType, PartialMode};
+ 
+@@ -356,7 +356,7 @@
+ 
+     /// Assuming the next value is an object, conssume the first key and return bytes from the original JSON data.
+     pub fn known_object(&mut self) -> Result<Option<&str>, JiterError> {
+-        let op_str = self.parser.object_first::<StringDecoder>(&mut self.tape)?;
++        let op_str = self.parser.object_first::<KeyDecoder>(&mut self.tape)?;
+         Ok(op_str.map(|s| s.as_str()))
+     }
+ 
+@@ -375,7 +375,7 @@
+     /// Get the next key in an object, or `None` if there are no more keys.
+     #[inline]
+     pub fn next_key(&mut self) -> Result<Option<&str>, JiterError> {
+-        let strs = self.parser.object_step::<StringDecoder>(&mut self.tape)?;
++        let strs = self.parser.object_step::<KeyDecoder>(&mut self.tape)?;
+         Ok(strs.map(|s| s.as_str()))
+     }
+ 
+--- a/crates/jiter/src/serde.rs
++++ b/crates/jiter/src/serde.rs
+@@ -65,7 +65,7 @@
+ use crate::errors::{DEFAULT_RECURSION_LIMIT, JsonError, JsonErrorType, LinePosition, json_error};
+ use crate::number_decoder::{NumberAny, NumberFloat, NumberInt};
+ use crate::parse::{Parser, Peek};
+-use crate::string_decoder::{StringDecoder, StringOutput, StringOutputType, Tape};
++use crate::string_decoder::{KeyDecoder, StringDecoder, StringOutput, StringOutputType, Tape};
+ use crate::value::take_value_skip;
+ 
+ /// Ways a JSON value can fail to match an enum's expected shape.
+@@ -611,14 +611,14 @@
+ 
+ impl<'de> JiterMapAccess<'_, 'de> {
+     /// The next key, with its colon consumed, or `None` (consuming `}`) at the end.
+-    fn step(&mut self) -> Result<Option<StringOutput<'_, 'de>>, Error> {
++    fn step(&mut self) -> Result<Option<StringOutputType<'_, 'de>>, Error> {
+         if std::mem::take(&mut self.pending_value) {
+             <de::IgnoredAny as de::Deserialize>::deserialize(&mut *self.de)?;
+         }
+         let output = if std::mem::take(&mut self.first) {
+-            self.de.parser.object_first::<StringDecoder>(&mut self.de.tape)?
++            self.de.parser.object_first::<KeyDecoder>(&mut self.de.tape)?
+         } else {
+-            self.de.parser.object_step::<StringDecoder>(&mut self.de.tape)?
++            self.de.parser.object_step::<KeyDecoder>(&mut self.de.tape)?
+         };
+         self.ended = output.is_none();
+         self.pending_value = output.is_some();
+@@ -645,7 +645,7 @@
+         // the key parse also consumes the colon; the key is fully deserialized here, before the
+         // value reuses the tape, so a tape-backed key is safe
+         match self.step()? {
+-            Some(output) => seed.deserialize(MapKeyDeserializer { key: output.data }).map(Some),
++            Some(key) => seed.deserialize(MapKeyDeserializer { key }).map(Some),
+             None => Ok(None),
+         }
+     }
+--- a/crates/jiter/src/string_decoder.rs
++++ b/crates/jiter/src/string_decoder.rs
+@@ -25,6 +25,32 @@
+ 
+ pub struct StringDecoder;
+ 
++pub(crate) struct KeyDecoder;
++
++impl<'t, 'j: 't> AbstractStringDecoder<'t, 'j> for KeyDecoder {
++    type Output = StringOutputType<'t, 'j>;
++
++    #[inline(never)]
++    fn decode(
++        data: &'j [u8],
++        index: usize,
++        tape: &'t mut Tape,
++        allow_partial: bool,
++    ) -> Result<(Self::Output, usize), JsonError> {
++        let start = index + 1;
++        match decode_string_chunk(data, start, true, allow_partial)? {
++            (StringChunk::StringEnd, ascii, end) => {
++                let key = to_str(&data[start..end], ascii, start, end == data.len())?;
++                return Ok((StringOutputType::Data(key), (end + 1).min(data.len())));
++            }
++            (StringChunk::Backslash, ascii, end) => {
++                let (s, end) = decode_to_tape(data, end, tape, start, ascii, allow_partial)?;
++                return Ok((s.data, end));
++            }
++        }
++    }
++}
++
+ #[derive(Debug)]
+ pub enum StringOutputType<'t, 'j>
+ where
+@@ -32,6 +58,14 @@
+ {
+     Tape(&'t str),
+     Data(&'j str),
++}
++
++impl<'t, 'j: 't> StringOutputType<'t, 'j> {
++    pub fn as_str(&self) -> &'t str {
++        match self {
++            Self::Tape(s) | Self::Data(s) => s,
++        }
++    }
+ }
+ 
+ /// This submodule is used to create a safety boundary where the `ascii_only`
+@@ -94,9 +128,7 @@
+         }
+ 
+         pub fn as_str(&self) -> &'t str {
+-            match self.data {
+-                StringOutputType::Tape(s) | StringOutputType::Data(s) => s,
+-            }
++            self.data.as_str()
+         }
+ 
+         pub fn ascii_only(&self) -> bool {

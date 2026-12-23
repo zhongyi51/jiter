@@ -1,0 +1,66 @@
+--- a/crates/jiter/src/jiter.rs
++++ b/crates/jiter/src/jiter.rs
+@@ -1,7 +1,7 @@
+ use crate::errors::{DEFAULT_RECURSION_LIMIT, JiterError, JsonType, LinePosition, json_error};
+ use crate::number_decoder::{NumberAny, NumberFloat, NumberInt, NumberRange};
+ use crate::parse::{Parser, Peek};
+-use crate::string_decoder::{StringDecoder, StringDecoderRange, Tape};
++use crate::string_decoder::{KeyDecoder, StringDecoder, StringDecoderRange, Tape};
+ use crate::value::{JsonValue, take_value_borrowed, take_value_owned, take_value_skip};
+ use crate::{JsonError, JsonErrorType, PartialMode};
+ 
+@@ -356,8 +356,7 @@
+ 
+     /// Assuming the next value is an object, conssume the first key and return bytes from the original JSON data.
+     pub fn known_object(&mut self) -> Result<Option<&str>, JiterError> {
+-        let op_str = self.parser.object_first::<StringDecoder>(&mut self.tape)?;
+-        Ok(op_str.map(|s| s.as_str()))
++        self.parser.object_first::<KeyDecoder>(&mut self.tape).map_err(Into::into)
+     }
+ 
+     /// Assuming the next value is an object, peek at the first key.
+@@ -375,8 +374,7 @@
+     /// Get the next key in an object, or `None` if there are no more keys.
+     #[inline]
+     pub fn next_key(&mut self) -> Result<Option<&str>, JiterError> {
+-        let strs = self.parser.object_step::<StringDecoder>(&mut self.tape)?;
+-        Ok(strs.map(|s| s.as_str()))
++        self.parser.object_step::<KeyDecoder>(&mut self.tape).map_err(Into::into)
+     }
+ 
+     /// Get the next key in an object as bytes, or `None` if there are no more keys.
+--- a/crates/jiter/src/string_decoder.rs
++++ b/crates/jiter/src/string_decoder.rs
+@@ -24,6 +24,32 @@
+ }
+ 
+ pub struct StringDecoder;
++
++pub(crate) struct KeyDecoder;
++
++impl<'t, 'j: 't> AbstractStringDecoder<'t, 'j> for KeyDecoder {
++    type Output = &'t str;
++
++    #[inline(never)]
++    fn decode(
++        data: &'j [u8],
++        index: usize,
++        tape: &'t mut Tape,
++        allow_partial: bool,
++    ) -> Result<(Self::Output, usize), JsonError> {
++        let start = index + 1;
++        match decode_string_chunk(data, start, true, allow_partial)? {
++            (StringChunk::StringEnd, ascii, end) => {
++                let key = to_str(&data[start..end], ascii, start, end == data.len())?;
++                return Ok((key, (end + 1).min(data.len())));
++            }
++            (StringChunk::Backslash, ascii, end) => {
++                let (s, end) = decode_to_tape(data, end, tape, start, ascii, allow_partial)?;
++                return Ok((s.as_str(), end));
++            }
++        }
++    }
++}
+ 
+ #[derive(Debug)]
+ pub enum StringOutputType<'t, 'j>
