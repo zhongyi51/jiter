@@ -1,0 +1,84 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -228,6 +228,9 @@
+     where
+         'j: 't,
+     {
++        #[cfg(target_arch = "x86_64")]
++        let (output, index) = D::decode_key(self.data, self.index, tape)?;
++        #[cfg(not(target_arch = "x86_64"))]
+         let (output, index) = D::decode(self.data, self.index, tape, false)?;
+         self.index = index;
+         if let Some(next) = self.eat_whitespace() {
+--- a/crates/jiter/src/string_decoder.rs
++++ b/crates/jiter/src/string_decoder.rs
+@@ -21,6 +21,15 @@
+         tape: &'t mut Tape,
+         allow_partial: bool,
+     ) -> Result<(Self::Output, usize), JsonError>;
++
++    #[cfg(target_arch = "x86_64")]
++    fn decode_key(
++        data: &'j [u8],
++        index: usize,
++        tape: &'t mut Tape,
++    ) -> Result<(Self::Output, usize), JsonError> {
++        Self::decode(data, index, tape, false)
++    }
+ }
+ 
+ pub struct StringDecoder;
+@@ -113,6 +122,23 @@
+     'j: 't,
+ {
+     type Output = StringOutput<'t, 'j>;
++
++    #[cfg(target_arch = "x86_64")]
++    fn decode_key(
++        data: &'j [u8],
++        index: usize,
++        tape: &'t mut Tape,
++    ) -> Result<(Self::Output, usize), JsonError> {
++        let start = index + 1;
++        let input = &data[start..];
++        // SAFETY: SSE2 is part of the x86_64 baseline.
++        if let Some(len) = unsafe { crate::simd::ascii_key_len(input) } {
++            let key = to_str(&input[..len], true, start, false)?;
++            // SAFETY: the mask identified a quote as the first non-simple ASCII byte.
++            return Ok((unsafe { StringOutput::data(key, true) }, start + len + 1));
++        }
++        Self::decode(data, index, tape, false)
++    }
+ 
+     fn decode(
+         data: &'j [u8],
+--- a/crates/jiter/src/simd/mod.rs
++++ b/crates/jiter/src/simd/mod.rs
+@@ -9,6 +9,9 @@
+ 
+ pub(crate) use fallback_int::decode_int_chunk as decode_int_chunk_small;
+ pub(crate) use number::{NumberChunk, decode_number_chunk};
++
++#[cfg(target_arch = "x86_64")]
++pub(crate) use x86_64::ascii_key_len;
+ 
+ use crate::errors::JsonError;
+ use crate::number_decoder::IntChunk;
+--- a/crates/jiter/src/simd/x86_64.rs
++++ b/crates/jiter/src/simd/x86_64.rs
+@@ -159,6 +159,15 @@
+ const BACKSLASH_16: SimdVec = simd_const!([b'\\'; 16]);
+ const CONTROL_16: SimdVec = simd_const!([32u8; 16]);
+ const CONTROL_MAX_16: SimdVec = simd_const!([31u8; 16]);
++
++#[inline]
++#[target_feature(enable = "sse2")]
++pub(crate) fn ascii_key_len(data: &[u8]) -> Option<usize> {
++    let chunk = data.first_chunk::<SIMD_STEP>()?;
++    let mask = mask_to_u32(string_ascii_mask(load_slice(chunk)));
++    let len = mask.trailing_zeros() as usize;
++    (len < SIMD_STEP && chunk[len] == b'"').then_some(len)
++}
+ 
+ // TODO: an AVX2 32-byte loop behind `is_x86_feature_detected!` may help long strings
+ #[inline]
