@@ -9,7 +9,7 @@ cases=[c for c in cases if Path('data/'+c[0]+'.json').exists()]
 for k in sorted(set(k for k,m in cases)):
     b=Path('data/'+k+'.json').read_bytes()
     print('INPUT',k,len(b),b.count(b'\t'),b.count(b'\n'),hashlib.sha256(b).hexdigest())
-variants=os.getenv('VARS','base lf indent lfguard repeat unroll ascii1 prefix4 ascii16').split()
+variants=os.getenv('VARS','base short low after').split()
 variants.insert(1,'aa')
 print('VARS',*variants)
 checks={}

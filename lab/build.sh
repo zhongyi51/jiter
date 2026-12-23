@@ -20,12 +20,11 @@ exe="$out/target/$host/release/jsolo"
 build() {
     RUSTFLAGS="-Clinker-flavor=gcc -Clinker=$PWD/link.sh $1" cargo build --release --target "$host" --locked -j3
 }
-for v in ${VARS:-base lf indent lfguard repeat unroll ascii1 prefix4 ascii16};do
+for v in ${VARS:-base short low after};do
     unset DEST
     src=../source/crates/jiter/src
     cp ../crates/jiter/src/{parse,string_decoder}.rs "$src/"
     cp ../crates/jiter/src/simd/mod.rs "$src/simd/"
-    patch -p1 -d ../source <keys.patch
     python3 variants.py "$v"
     touch "$src/lib.rs" src/main.rs
     sha256sum "$src"/{parse,string_decoder}.rs
