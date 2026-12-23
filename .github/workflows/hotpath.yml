@@ -1,4 +1,4 @@
-name: Evaluate Jiter scans on real JSON
+name: Check the small PGO consumer at matched code addresses
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -13,20 +13,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"os": "ubuntu-24.04", "mode": "release", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04", "mode": "thin", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04", "mode": "fat", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04", "mode": "pgo", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04", "mode": "pgo_mix", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04", "mode": "pgo", "toolchain": "1.88.0"}, {"os": "ubuntu-24.04-arm", "mode": "release", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04-arm", "mode": "thin", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04-arm", "mode": "fat", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04-arm", "mode": "pgo", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04-arm", "mode": "pgo_mix", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04-arm", "mode": "pgo", "toolchain": "1.88.0"}]
+        mode: ["pos1", "pos2", "pos3"]
+        os: ["ubuntu-24.04"]
+        toolchain: ["1.88.0"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base wsfinal+signedbyte wsfinal+signedbyte+hot wsfinal+signedbyte+vstep wsfinal+signedbyte+vwrap wsfinal+signedbyte+hot+vstep wsfinal+signedbyte+deskip wsfinal+signedbyte+deforce wsfinal+signedbyte+defskip"
-      LAYOUTS: "911 1093 2389 3463 5779 6751 7919 8689"
-      ROUNDS: "14"
-      SUITE: "arm"
-      BATCH: "3.8"
-      RNG: "77311"
-      WARM: "2"
-      ISOLATE: "0"
-      RAW: "1"
-      CASES: "electron/jT twitter/jT go/jT vscode/jT bitwarden/jT arm64/jT perfmon/jT cars/jT emoji/jT ctzn/jT electron/jS twitter/jS go/jS vscode/jS bitwarden/jS arm64/jS perfmon/jS electron/jV twitter/jV go/jV vscode/jV bitwarden/jV arm64/jV perfmon/jV cars/jV emoji/jV ctzn/jV canada/jV cldrja/jV wordpress/jV kanji/jV electron/jW twitter/jW go/jW vscode/jW bitwarden/jW arm64/jW perfmon/jW cars/jW emoji/jW ctzn/jW canada/jW cldrja/jW wordpress/jW kanji/jW twitter/jD electron/jD arm64/jD twitter/dom electron/dom go/dom emoji/dom cldrja/dom go/skip twitter/skip electron/skip"
+      TAG: "address"
+      PASSES: "3"
+      ROUNDS: "10"
+      BATCH: "4.6"
+      CASES: "idna/jW arm64/jW emoji/jW twitter/jW electron/jW go/jW twitter/dom"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -40,20 +37,11 @@ jobs:
           python3 lab/pingo.py
           python3 lab/formats.py
           python3 lab/endings.py
-          python3 lab/extra.py --locales --holdout
-          python3 lab/shapes.py
-          export BENCH=shapes
-          if [[ $MODE == pgo_mix ]];then
-            export TRAIN=mixed.txt
-            cp data/train.txt data/mixed.txt
-            for doc in electron twitter citm_catalog canada medium_response; do
-              echo "jW $doc 12 0 none" >> data/mixed.txt
-              echo "jV $doc 12 0 none" >> data/mixed.txt
-            done
-            for doc in electron twitter;do
-              echo "jT $doc 12 0 none" >> data/mixed.txt
-            done
-          fi
-          bash lab/compile.sh "$MODE"
-          for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
-      - run: python3 lab/measure.py "$MODE"
+          case "$MODE" in
+              pos1) export LAYOUTS="1 3 4 7 11 14 16 19 23 26 34 42 65 76 87 106" ;;
+              pos2) export LAYOUTS="1 2 6 15 28 35 41 55 63 75 82 94 104 113 117 123" ;;
+              pos3) export LAYOUTS="1 5 12 13 24 32 43 49 51 56 60 66 86 99 116 125" ;;
+          esac
+          bash lab/address_build.sh
+          cat results/address/x86-pgo_cold-1.88.0.log
+          POS_LABEL="$MODE" bash lab/address_run.sh
