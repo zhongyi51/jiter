@@ -1,0 +1,18 @@
+--- a/crates/jiter/src/simd/aarch64.rs
++++ b/crates/jiter/src/simd/aarch64.rs
+@@ -256,7 +256,14 @@
+         let byte_vec = load_slice(byte_chunk);
+ 
+         // SAFETY: all supported aarch64 targets support neon intrinsics.
+-        if unsafe { mask_to_u64(string_ascii_mask(byte_vec)) } != 0 {
++        let mask = unsafe {
++            mask_to_u64(if ascii_only {
++                string_ascii_mask(byte_vec)
++            } else {
++                string_stop_mask(byte_vec)
++            })
++        };
++        if mask != 0 {
+             // this chunk contains a special character, classify the first one with a scalar scan.
+             // this looks like it defeats the point of SIMD, but the byte-by-byte scan branches
+             // are predictable and crucially keep the returned index off the (slow) vector->general
