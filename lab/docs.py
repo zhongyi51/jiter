@@ -44,3 +44,23 @@ with open(p/'probe.txt','w') as f:
  for k in ['electron','twitter','citm_catalog','canada','medium_response']:
   for m in ['dom','skip','keys','values','strings','ranges','scratch','owned']:
    print(m,k,5,0,'none',file=f)
+# More held-out public data, all pinned by SHA-256.
+import tarfile,io
+for k,url,path,digest in [
+ ('perfmon','https://static.crates.io/crates/x86/x86-0.47.0.crate','x86-0.47.0/x86data/perfmon_data/CLX/cascadelakex_core_v1.04.json','e5ae4b6f908265359f14bec4468b5ba1ae88b009713bce9cd5932fc4e06de7b0'),
+ ('mime','https://registry.npmjs.org/mime-db/-/mime-db-1.54.0.tgz','package/db.json','96b8a5746867c832ab56743c05e46e73c9facb04879677df0b356f20496cb6cd'),
+ ('idna','https://registry.npmjs.org/tr46/-/tr46-0.0.3.tgz','package/lib/mappingTable.json','b6b39724dca9011113a08d9d6910204062b58169e98952acdfbd19bf2c31bbff')]:
+ f=p/(k+'.json')
+ if f.exists():continue
+ try:
+  buf=sp.check_output(['curl','--retry','2','-fsSL','--max-time','30',url])
+  with tarfile.open(fileobj=io.BytesIO(buf), mode='r:gz') as archive:
+   data=archive.extractfile(path).read()
+  assert hashlib.sha256(data).hexdigest()==digest
+  f.write_bytes(data)
+ except Exception as err:
+  print('unavailable', k, type(err).__name__)
+with open(p/'held.txt','w') as f:
+ for k in ['arm64','bitwarden','freecad','cldr','emoji','perfmon','dicom','idna']:
+  for m in ['jW','jV','dom','skip']+(['jD','jS'] if k=='bitwarden' else []):
+   print(m,k,5,0,'none',file=f)
