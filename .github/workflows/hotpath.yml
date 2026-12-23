@@ -8,26 +8,26 @@ jobs:
   compare:
     if: github.repository == 'zhongyi51/jiter'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 32
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        mode: ["release", "thin", "fat", "pgo"]
+        mode: ["release", "thin", "pgo", "py_fat"]
         os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base spaceword padboth padrun paddirect padvalid padone"
-      LAYOUTS: "101 251 379 491 619 877 1249 1511"
-      ROUNDS: "12"
+      VARS: "base spaceword padboth wsfirst wsafter wspart wsdiff wsline wstail wstabs"
+      LAYOUTS: "179 283 373 557 997 1201"
+      ROUNDS: "10"
       SUITE: "arm"
-      BATCH: "3.3"
-      RNG: "8337"
+      BATCH: "3"
+      RNG: "6707"
       WARM: "2"
       ISOLATE: "1"
       RAW: "1"
-      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom emoji/dom go/dom twitter/jS electron/jD twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW gospaces/jW gomini/jW electronmini/jW twittermini/jW go/skip wordpress/skip citm_catalog/dom"
+      CASES: "go/jW wordpress/jW godot/jW wptheme/jW gutenberg/jW twitter/jW electron/jW bitwarden/jW vscode/jW citm_catalog/jW freecad/jW cldr/jW dicom/jW kanji/jW perfmon/jW mime/jW webpack/jW arm64/jW gospaces/jW twitter/skip twitter/dom twitter/jD twitter/jS twitter/jV electron/skip electron/dom electron/jD electron/jS citm_catalog/dom go/skip go/dom wordpress/skip"
       FOCUS: "scan"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -41,5 +41,14 @@ jobs:
           python3 lab/docs.py
           python3 lab/formats.py
           python3 lab/extra.py 
-          bash lab/compile.sh "$MODE"
+          if [[ $MODE == py_fat ]];then
+            export VARS="base spaceword padboth wsfirst wsline wstail"
+            export CASES="go/keys wordpress/keys wptheme/keys gutenberg/keys godot/keys twitter/keys twitter/none twitter/all twittermini/keys electron/keys electron/none electron/all bitwarden/keys vscode/keys citm_catalog/keys freecad/keys mime/keys perfmon/keys cldr/keys emoji/keys canada/keys gospaces/keys"
+            export PY_RELINK=1 PY_FIXED=4 PY_WHEEL=1
+            export BATCH=6.4 ROUNDS=16 RAW=1
+            for k in VARS CASES PY_RELINK PY_WHEEL BATCH ROUNDS RAW;do echo "$k=${!k}" >> "$GITHUB_ENV";done
+            bash lab/wheels.sh
+          else
+            bash lab/compile.sh "$MODE"
+          fi
       - run: python3 lab/measure.py "$MODE"
