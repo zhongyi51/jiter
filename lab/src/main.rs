@@ -236,6 +236,10 @@ impl<'de> Visitor<'de> for Seed<'_> {
         self.0.add(1);
         Ok(())
     }
+    fn visit_f64<E>(self, x: f64) -> Result<(), E> {
+        self.0.add(10 + x.to_bits());
+        Ok(())
+    }
     fn visit_u64<E>(self, x: u64) -> Result<(), E> {
         self.0.add(10 + x);
         Ok(())

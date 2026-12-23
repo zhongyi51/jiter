@@ -1,0 +1,95 @@
+--- a/crates/jiter/src/simd/aarch64.rs
++++ b/crates/jiter/src/simd/aarch64.rs
+@@ -241,7 +241,6 @@
+ const BACKSLASH_16: SimdVecu8_16 = simd_const!([b'\\'; 16]);
+ // values below 32 are control characters
+ const CONTROL_16: SimdVecu8_16 = simd_const!([32u8; 16]);
+-const ASCII_MAX_16: SimdVecu8_16 = simd_const!([127u8; 16]);
+ 
+ #[inline(always)]
+ pub(crate) fn decode_string_chunk(
+@@ -253,38 +252,29 @@
+     #[cfg(target_arch = "aarch64")]
+     while let Some(byte_chunk) = data.get(index..index + SIMD_STEP) {
+         let byte_chunk: &[u8; SIMD_STEP] = byte_chunk.try_into().unwrap();
+-        let byte_vec = load_slice(byte_chunk);
+-
+-        // SAFETY: all supported aarch64 targets support neon intrinsics.
+-        if unsafe { mask_to_u64(string_ascii_mask(byte_vec)) } != 0 {
+-            // this chunk contains a special character, classify the first one with a scalar scan.
+-            // this looks like it defeats the point of SIMD, but the byte-by-byte scan branches
+-            // are predictable and crucially keep the returned index off the (slow) vector->general
+-            // register transfer path, unlike computing the position from the mask
+-            for (pos, next) in byte_chunk.iter().enumerate() {
+-                if !JSON_ASCII[*next as usize] {
+-                    match &CHAR_TYPE[*next as usize] {
+-                        CharType::Quote => return Ok((StringChunk::StringEnd, ascii_only, index + pos)),
+-                        CharType::Backslash => return Ok((StringChunk::Backslash, ascii_only, index + pos)),
+-                        CharType::ControlChar => return json_err!(ControlCharacterWhileParsingString, index + pos),
+-                        CharType::Other => {
+-                            // non-ascii character: use the mask to jump over the rest of the
+-                            // chunk instead of scanning it byte-by-byte
+-                            ascii_only = false;
+-                            // SAFETY: all supported aarch64 targets support neon intrinsics.
+-                            let stop_mask = unsafe { mask_to_u64(string_stop_mask(byte_vec)) };
+-                            if stop_mask != 0 {
+-                                let stop_pos = (stop_mask.trailing_zeros() / 4) as usize;
+-                                index += stop_pos;
+-                                return match byte_chunk[stop_pos] {
+-                                    b'"' => Ok((StringChunk::StringEnd, false, index)),
+-                                    b'\\' => Ok((StringChunk::Backslash, false, index)),
+-                                    _ => json_err!(ControlCharacterWhileParsingString, index),
+-                                };
+-                            }
+-                            // no stop character in this chunk, continue to the next chunk
+-                            break;
++        for (pos, next) in byte_chunk.iter().enumerate() {
++            if !JSON_ASCII[*next as usize] {
++                match &CHAR_TYPE[*next as usize] {
++                    CharType::Quote => return Ok((StringChunk::StringEnd, ascii_only, index + pos)),
++                    CharType::Backslash => return Ok((StringChunk::Backslash, ascii_only, index + pos)),
++                    CharType::ControlChar => return json_err!(ControlCharacterWhileParsingString, index + pos),
++                    CharType::Other => {
++                        // non-ascii character: use the mask to jump over the rest of the
++                        // chunk instead of scanning it byte-by-byte
++                        ascii_only = false;
++                        // SAFETY: all supported aarch64 targets support neon intrinsics.
++                        let stop_mask = unsafe { mask_to_u64(string_stop_mask(load_slice(byte_chunk))) };
++                        if stop_mask != 0 {
++                            let stop_pos = (stop_mask.trailing_zeros() / 4) as usize;
++                            index += stop_pos;
++                            return match byte_chunk[stop_pos] {
++                                b'"' => Ok((StringChunk::StringEnd, false, index)),
++                                b'\\' => Ok((StringChunk::Backslash, false, index)),
++                                _ => json_err!(ControlCharacterWhileParsingString, index),
++                            };
+                         }
++                        // no stop character in this chunk, continue to the next chunk
++                        break;
+                     }
+                 }
+             }
+@@ -293,23 +283,6 @@
+     }
+     // we got near the end of the string, fall back to the slow path
+     super::fallback_string::decode_string_chunk(data, index, ascii_only, allow_partial)
+-}
+-
+-#[rustfmt::skip]
+-#[target_feature(enable = "neon")]
+-/// returns a mask where any non-zero byte means we don't have a simple ascii character, either
+-/// quote, backslash, control character, or non-ascii (above 127)
+-fn string_ascii_mask(byte_vec: SimdVecu8_16) -> SimdVecu8_16 {
+-    simd_or_16(
+-        simd_eq_16(byte_vec, QUOTE_16),
+-        simd_or_16(
+-            simd_eq_16(byte_vec, BACKSLASH_16),
+-            simd_or_16(
+-                simd_gt_16(byte_vec, ASCII_MAX_16),
+-                simd_lt_16(byte_vec, CONTROL_16),
+-            )
+-        )
+-    )
+ }
+ 
+ #[rustfmt::skip]

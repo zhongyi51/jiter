@@ -1,4 +1,4 @@
-name: Ablate whitespace and separator handling on real documents
+name: Evaluate Jiter scans on real JSON
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -8,15 +8,25 @@ jobs:
   compare:
     if: github.repository == 'zhongyi51/jiter'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 25
+    timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
-        mode: [release, thin, fat, pgo]
-        os: [ubuntu-24.04-arm]
+        mode: ["release", "thin", "fat", "pgo"]
+        os: ["ubuntu-24.04-arm"]
+        toolchain: ["1.100.1"]
     env:
-      RUSTUP_TOOLCHAIN: '1.100.1'
+      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
+      VARS: "base front first table mask direct stops keys keyrun"
+      LAYOUTS: "37 89 197 313 401 839"
+      ROUNDS: "10"
+      SUITE: "arm"
+      BATCH: "2.8"
+      RNG: "2053"
+      WARM: "2"
+      ISOLATE: "1"
+      RAW: "0"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -28,5 +38,5 @@ jobs:
           rustc -vV
           python3 lab/docs.py
           python3 lab/formats.py
-          bash lab/build.sh "$MODE"
-      - run: python3 lab/bench.py "$MODE"
+          bash lab/compile.sh "$MODE"
+      - run: python3 lab/measure.py "$MODE"

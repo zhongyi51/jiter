@@ -1,0 +1,31 @@
+--- a/crates/jiter/src/simd/aarch64.rs
++++ b/crates/jiter/src/simd/aarch64.rs
+@@ -250,17 +250,12 @@
+     mut ascii_only: bool,
+     allow_partial: bool,
+ ) -> Result<(StringChunk, bool, usize), JsonError> {
++    let start = index;
+     #[cfg(target_arch = "aarch64")]
+     while let Some(byte_chunk) = data.get(index..index + SIMD_STEP) {
+         let byte_chunk: &[u8; SIMD_STEP] = byte_chunk.try_into().unwrap();
+-        let byte_vec = load_slice(byte_chunk);
+-
+         // SAFETY: all supported aarch64 targets support neon intrinsics.
+-        if unsafe { mask_to_u64(string_ascii_mask(byte_vec)) } != 0 {
+-            // this chunk contains a special character, classify the first one with a scalar scan.
+-            // this looks like it defeats the point of SIMD, but the byte-by-byte scan branches
+-            // are predictable and crucially keep the returned index off the (slow) vector->general
+-            // register transfer path, unlike computing the position from the mask
++        if index == start || unsafe { mask_to_u64(string_ascii_mask(load_slice(byte_chunk))) } != 0 {
+             for (pos, next) in byte_chunk.iter().enumerate() {
+                 if !JSON_ASCII[*next as usize] {
+                     match &CHAR_TYPE[*next as usize] {
+@@ -272,7 +267,7 @@
+                             // chunk instead of scanning it byte-by-byte
+                             ascii_only = false;
+                             // SAFETY: all supported aarch64 targets support neon intrinsics.
+-                            let stop_mask = unsafe { mask_to_u64(string_stop_mask(byte_vec)) };
++                            let stop_mask = unsafe { mask_to_u64(string_stop_mask(load_slice(byte_chunk))) };
+                             if stop_mask != 0 {
+                                 let stop_pos = (stop_mask.trailing_zeros() / 4) as usize;
+                                 index += stop_pos;

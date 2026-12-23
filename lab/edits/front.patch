@@ -1,0 +1,46 @@
+--- a/crates/jiter/src/string_decoder.rs
++++ b/crates/jiter/src/string_decoder.rs
+@@ -122,7 +122,11 @@
+     ) -> Result<(Self::Output, usize), JsonError> {
+         let start = index + 1;
+ 
+-        match decode_string_chunk(data, start, true, allow_partial)? {
++        #[cfg(target_arch = "aarch64")]
++        let chunk = crate::simd::decode_string_start(data, start, allow_partial)?;
++        #[cfg(not(target_arch = "aarch64"))]
++        let chunk = decode_string_chunk(data, start, true, allow_partial)?;
++        match chunk {
+             (StringChunk::StringEnd, ascii_only, index) => {
+                 let s = to_str(&data[start..index], ascii_only, start, index == data.len())?;
+                 // SAFETY: `ascii_only` tracks whether the decoded string contains only ASCII.
+--- a/crates/jiter/src/simd/mod.rs
++++ b/crates/jiter/src/simd/mod.rs
+@@ -26,6 +26,28 @@
+ ))]
+ pub(crate) const ONGOING_CHUNK_MULTIPLIER: u64 = 10u64.pow(18);
+ 
++#[cfg(target_arch = "aarch64")]
++#[inline(always)]
++pub(crate) fn decode_string_start(
++    data: &[u8],
++    mut index: usize,
++    allow_partial: bool,
++) -> Result<(StringChunk, bool, usize), JsonError> {
++    while let Some(chunk) = data.get(index..index + 16) {
++        for (offset, &byte) in chunk.iter().enumerate() {
++            if !fallback_string::JSON_ASCII[byte as usize] {
++                index += offset;
++                if byte == b'"' {
++                    return Ok((StringChunk::StringEnd, true, index));
++                }
++                return decode_string_chunk(data, index, true, allow_partial);
++            }
++        }
++        index += 16;
++    }
++    decode_string_chunk(data, index, true, allow_partial)
++}
++
+ #[inline(always)]
+ pub(crate) fn decode_string_chunk(
+     data: &[u8],

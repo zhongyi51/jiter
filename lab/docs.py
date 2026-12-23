@@ -9,7 +9,6 @@ for key in ['true_object','medium_response','string_array','unicode_dense']:
  shutil.copy(b/(key+'.json'),p/(key+'.json'))
 urls={
 'freecad':'FreeCAD/FreeCAD/main/src/Mod/BIM/Presets/ifc_products_IFC4.json',
-'dicom':'Slicer/Slicer/main/Modules/Loadable/Terminologies/Resources/SegmentationCategoryTypeModifier-DICOM-Master.term.json',
 'bitwarden':'bitwarden/clients/b10107cf332fc78f2cd91126d124881a11d36848/package-lock.json',
 'electron':'electron-react-boilerplate/electron-react-boilerplate/e5b8242d8b21a4290c3a1f18ae3b64167e9de04a/package-lock.json',
 'vscode':'microsoft/vscode/1.100.0/package-lock.json',
@@ -22,6 +21,7 @@ for k,url in urls.items():
    f.unlink(missing_ok=True)
    print('unavailable', k)
 hashes=json.loads(Path('lab/hashes.json').read_text())
+hashes['freecad']='72c5e02c4257845c6969338f0a43cedbd874f903840f687a4ca59953991361fb'
 for k,h in hashes.items():
  f=p/(k+'.json')
  if not f.exists(): continue

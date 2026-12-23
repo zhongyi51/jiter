@@ -1,0 +1,28 @@
+--- a/crates/jiter/src/simd/aarch64.rs
++++ b/crates/jiter/src/simd/aarch64.rs
+@@ -250,6 +250,25 @@
+     mut ascii_only: bool,
+     allow_partial: bool,
+ ) -> Result<(StringChunk, bool, usize), JsonError> {
++    if !ascii_only {
++        #[cfg(target_arch = "aarch64")]
++        while let Some(byte_chunk) = data.get(index..index + SIMD_STEP) {
++            let byte_chunk: &[u8; SIMD_STEP] = byte_chunk.try_into().unwrap();
++            // SAFETY: all supported aarch64 targets support neon intrinsics.
++            let stops = unsafe { mask_to_u64(string_stop_mask(load_slice(byte_chunk))) };
++            if stops != 0 {
++                let pos = (stops.trailing_zeros() / 4) as usize;
++                index += pos;
++                return match byte_chunk[pos] {
++                    b'"' => Ok((StringChunk::StringEnd, false, index)),
++                    b'\\' => Ok((StringChunk::Backslash, false, index)),
++                    _ => json_err!(ControlCharacterWhileParsingString, index),
++                };
++            }
++            index += SIMD_STEP;
++        }
++        return super::fallback_string::decode_string_chunk(data, index, false, allow_partial);
++    }
+     #[cfg(target_arch = "aarch64")]
+     while let Some(byte_chunk) = data.get(index..index + SIMD_STEP) {
+         let byte_chunk: &[u8; SIMD_STEP] = byte_chunk.try_into().unwrap();
