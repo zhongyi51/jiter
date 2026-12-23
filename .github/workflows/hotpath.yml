@@ -12,47 +12,38 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: ["release", "thin", "fat", "pgo", "py_fat"]
+        mode: ["mutation"]
         os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base spaceword aftermore linews dualws tabws runpair"
-      LAYOUTS: "1427 2281 2719 3343 3761 4547 4751 5501"
-      ROUNDS: "12"
+      VARS: "base"
+      LAYOUTS: "37 89 197 313 401 839"
+      ROUNDS: "10"
       SUITE: "arm"
-      BATCH: "3.2"
-      RNG: "8831"
+      BATCH: "2.8"
+      RNG: "2053"
       WARM: "2"
       ISOLATE: "1"
-      LOCK_TABLE: "1"
-      LOCK_TEXT: "1"
-      RAW: "1"
-      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW gospaces/jW gomini/jW electronmini/jW twittermini/jW go/skip go/jD go/jS wordpress/skip wordpress/dom citm_catalog/dom bitwarden/dom bitwarden/jD bitwarden/jS twittercrlf/jW electroncrlf/jW gocrlf/jW citm_catalogcrlf/jW twitterjackson/jW electronjackson/jW vsczh/jW grafja/jW ctzn/jW cldrja/jW"
-      FOCUS: "scan"
+      RAW: "0"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          repository: samuelcolvin/json-cases
+          ref: b8990028f7433dacde859a002c8283e45c13767c
+          persist-credentials: false
+          path: json-cases
+      - uses: taiki-e/install-action@5b4d68e2e660441203ab128a23676f1e4faf1532
+        with:
+          tool: cargo-mutants,cargo-nextest
       - run: |
           uname -m
           lscpu | head -20
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
           rustc -vV
-          python3 lab/docs.py
-          python3 lab/formats.py
-          bash lab/pretty.sh
-          python3 lab/endings.py
-          python3 lab/extra.py --locales
-          if [[ $MODE == py_fat ]];then
-            export VARS="base spaceword linews dualws tabws"
-            export CASES="go/keys wordpress/keys wptheme/keys gutenberg/keys godot/keys twitter/keys twitter/none twitter/all twittermini/keys electron/keys electron/none electron/all bitwarden/keys vscode/keys citm_catalog/keys freecad/keys mime/keys perfmon/keys cldr/keys emoji/keys canada/keys gospaces/keys twittercrlf/keys electroncrlf/keys vsczh/keys grafja/keys ctzn/keys cldrja/keys"
-            export PY_RELINK=1 PY_FIXED=8 PY_WHEEL=1
-            export BATCH=6.4 ROUNDS=16 RAW=1
-            for k in VARS CASES PY_RELINK PY_WHEEL BATCH ROUNDS RAW;do echo "$k=${!k}" >> "$GITHUB_ENV";done
-            bash lab/wheels.sh
-          else
-            bash lab/compile.sh "$MODE"
-          fi
-      - run: python3 lab/measure.py "$MODE"
+          export TEST_PATCHES="dualws signedbyte"
+          bash lab/mutate.sh
