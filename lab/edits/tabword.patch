@@ -1,0 +1,20 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -295,8 +295,15 @@
+             // mutants-equivalent: `^ with |` the spaces are then skipped a byte at a time
+             let not_spaces = u64::from_le_bytes(chunk.try_into().unwrap()) ^ SPACES;
+             if not_spaces != 0 {
+-                // mutants-timeout: `+= with -=`, `+= with *=` the parser never finishes
+-                index += (not_spaces.trailing_zeros() / 8) as usize;
++                if chunk[0] == b' ' {
++                    // mutants-timeout: `+= with -=`, `+= with *=` the parser never finishes
++                    index += (not_spaces.trailing_zeros() / 8) as usize;
++                } else if chunk[0] == b'\t' {
++                    let tabs = u64::from_le_bytes(chunk.try_into().unwrap()) ^ u64::from_le_bytes([b'\t'; 8]);
++                    index += (tabs.trailing_zeros() / 8) as usize;
++                } else if chunk[0] > b' ' {
++                    return index;
++                }
+                 break;
+             }
+             index += 8;
