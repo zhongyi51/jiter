@@ -1,4 +1,4 @@
-name: Validate the selected Jiter changes on real documents
+name: Check decoding of continuation bytes on ARM64
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -13,21 +13,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"client": "core", "mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "thin", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "fat", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "pgo_hold", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.88.0"}, {"client": "schema", "mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "thin", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "fat", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo_mix", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "wheel", "mode": "py_pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "wheel", "mode": "py_fat", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "check", "mode": "test", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "check", "mode": "mutate", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "release", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "core", "mode": "thin", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "core", "mode": "fat", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "core", "mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "core", "mode": "pgo_hold", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "core", "mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.88.0"}, {"client": "schema", "mode": "release", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "thin", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "fat", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo_mix", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "wheel", "mode": "py_pgo", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "wheel", "mode": "py_fat", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "check", "mode": "test", "os": "ubuntu-24.04", "toolchain": "1.100.1"}]
+        include: [{"client":"check","mode":"mutate","os":"ubuntu-24.04-arm","toolchain":"1.100.1"}]
     env:
-      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      CLIENT: ${{ matrix.client }}
-      LAYOUTS: "251 887 2711 4049 5927 7919"
-      ROUNDS: "8"
-      PASSES: "3"
-      BATCH: "3.8"
-      RNG: "57257"
-      WARM: "2"
-      ISOLATE: "1"
-      RAW: "1"
-      PY_RELINK: "1"
-      PY_FIXED: "0"
+      RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -48,48 +37,14 @@ jobs:
           lscpu | head -20
           rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
           rustc -vV
-          if [[ $MODE == mutate ]];then export TEST_PATCHES="npairfinal"; bash lab/mutate.sh; exit;fi
-          python3 lab/docs.py
-          python3 lab/pingo.py
-          python3 lab/formats.py
-          python3 lab/endings.py
-          python3 lab/extra.py --locales --holdout
-          export VARS="base wsfinal wsfinal+deskip"
-          if [[ $CLIENT == wheel ]];then export VARS="base wsfinal+deskip";fi
-          if [[ $(uname -m) == aarch64 && -n "npairfinal" ]];then export VARS="$VARS wsfinal+deskip+npairfinal";fi
-          if [[ $CLIENT == check ]];then
-            rustup component add clippy rustfmt
-            sed 's/wsfinal+signedbyte+deskip/wsfinal+deskip+npairfinal/g' lab/skiptest.sh | bash
-            export VARS="base wsfinal wsfinal+deskip"
-            if [[ -n "npairfinal" ]];then
-               export VARS="$VARS npairfinal wsfinal+deskip+npairfinal"
-               if [[ $(uname -m) == aarch64 ]];then python3 lab/neon_test.py;fi
-            fi
-            bash lab/native.sh
-            EXACT_ROOT=exact python3 -c "from pathlib import Path;exec(Path('lab/exact.py').read_text().split('if platform.machine()')[0])"
-            bash lab/testpy.sh
-            exit
-          fi
-          case "$CLIENT" in
-            core)
-              export CASES="go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW go/skip go/jD go/jS wordpress/skip wordpress/dom citm_catalog/dom bitwarden/dom bitwarden/jD bitwarden/jS vsczh/jW grafja/jW ctzn/jW cldrja/jW npm/jW jquery/jW leaflet/jW cars/jW world/jW vsru/jW nodered/jW grafde/jW vsczh/dom grafja/dom cldrja/dom grafja/skip cldrja/skip vsczh/skip kanji/skip vscode/jS vscode/jD arm64/jS arm64/jD perfmon/jS perfmon/jD cldrja/jV kanji/jV go/jV nodered/jV nodered/dom nodered/skip gospaces/jW gomini/jW twittermini/jW electronmini/jW citm_catalogcrlf/jW"
-              if [[ $MODE == pgo_hold ]];then export TRAIN=held.txt;fi
-              bash lab/compile.sh "$MODE"
-              ;;
-            schema)
-              export CASES="go/jT electron/jT twitter/jT vscode/jT bitwarden/jT emoji/jT perfmon/jT arm64/jT cars/jT ctzn/jT go/jP electron/jP twitter/jP vscode/jP bitwarden/jP emoji/jP perfmon/jP arm64/jP cars/jP go/jM electron/jM twitter/jM vscode/jM bitwarden/jM emoji/jM perfmon/jM arm64/jM cars/jM ctzn/jM cldrja/jM grafja/jM citm_catalog/jM canada/jM idna/jM world/jM kanji/jM npm/jM go/jI twitter/jI electron/jI idna/jI cldrja/jI canada/jI ctzn/jK electron/jK cldrja/jK kanji/jK grafja/jK twitter/jK"
-              bash lab/typed_run.sh
-              ;;
-            wheel)
-              export CASES="go/keys twitter/keys electron/keys vscode/keys bitwarden/keys citm_catalog/keys canada/keys freecad/keys arm64/keys dicom/keys emoji/keys cldr/keys mime/keys perfmon/keys idna/keys wordpress/keys wptheme/keys gutenberg/keys godot/keys webpack/keys kanji/keys vsczh/keys grafja/keys ctzn/keys cldrja/keys npm/keys jquery/keys leaflet/keys cars/keys world/keys vsru/keys nodered/keys grafde/keys twitter/all twitter/none electron/all electron/none go/all go/none citm_catalog/all citm_catalog/none grafja/all grafja/none cldrja/all cldrja/none nodered/all nodered/none"
-              export BATCH=4.7 PY_WHEEL=1
-              bash lab/wheels.sh
-              ;;
-          esac
-          if [[ $CLIENT != wheel ]];then
-            for v in $VARS;do
-               python3 lab/profile.py "out/$MODE/$v"
-               if [[ $(uname -m) == aarch64 ]];then python3 lab/neon_asm.py "out/$MODE/$v";fi
-            done
-          fi
-          python3 lab/replicate.py "$MODE"
+          rustup component add rustfmt clippy
+          export VARS="base npairguard"
+          python3 lab/neon_guard.py
+          export TEST_PATCHES="npairguard"
+          bash lab/mutate.sh
+          export JSON_CASES=$PWD/json-cases
+          cargo fmt --all --check
+          cargo test --locked -p jiter --features serde --lib continuation_bytes_are_not_ascii | tee target/guard.log
+          grep -q '1 passed' target/guard.log
+          cargo clippy --locked -p jiter --features serde --tests -- -D warnings
+          echo 'VERIFIED native ARM mask regression'
