@@ -12,16 +12,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: ["release", "thin", "fat", "pgo"]
-        os: ["ubuntu-24.04-arm"]
+        mode: ["release", "fat"]
+        os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base front first table mask direct stops keys keyrun"
-      LAYOUTS: "37 89 197 313 401 839"
-      ROUNDS: "10"
-      SUITE: "arm"
+      VARS: "base short control early once prefix either advance returned once9"
+      LAYOUTS: "43 127 283 467 691 907"
+      ROUNDS: "12"
+      SUITE: "whites"
       BATCH: "2.8"
       RNG: "2053"
       WARM: "2"
