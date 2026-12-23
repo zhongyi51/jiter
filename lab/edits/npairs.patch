@@ -1,0 +1,57 @@
+--- a/crates/jiter/src/simd/aarch64.rs
++++ b/crates/jiter/src/simd/aarch64.rs
+@@ -13,6 +13,9 @@
+     vld1q_u8 as simd_load_16,
+     vcgtq_u8 as simd_gt_16,
+     vcltq_u8 as simd_lt_16,
++    vpmaxq_u8 as simd_pair_max_16,
++    vgetq_lane_u64 as simd_get_lane_16,
++    vreinterpretq_u64_u8 as simd_cast_u64_16,
+     vorrq_u8 as simd_or_16,
+     vceqq_u8 as simd_eq_16,
+     // mask narrowing: 16x8-bit mask -> u64 of 16 nibbles
+@@ -241,7 +244,6 @@
+ const BACKSLASH_16: SimdVecu8_16 = simd_const!([b'\\'; 16]);
+ // values below 32 are control characters
+ const CONTROL_16: SimdVecu8_16 = simd_const!([32u8; 16]);
+-const ASCII_MAX_16: SimdVecu8_16 = simd_const!([127u8; 16]);
+ 
+ #[inline(always)]
+ pub(crate) fn decode_string_chunk(
+@@ -256,7 +258,7 @@
+         let byte_vec = load_slice(byte_chunk);
+ 
+         // SAFETY: all supported aarch64 targets support neon intrinsics.
+-        if unsafe { mask_to_u64(string_ascii_mask(byte_vec)) } != 0 {
++        if unsafe { scan_ascii(byte_vec) } {
+             // this chunk contains a special character, classify the first one with a scalar scan.
+             // this looks like it defeats the point of SIMD, but the byte-by-byte scan branches
+             // are predictable and crucially keep the returned index off the (slow) vector->general
+@@ -295,21 +297,12 @@
+     super::fallback_string::decode_string_chunk(data, index, ascii_only, allow_partial)
+ }
+ 
+-#[rustfmt::skip]
+-#[target_feature(enable = "neon")]
+-/// returns a mask where any non-zero byte means we don't have a simple ascii character, either
+-/// quote, backslash, control character, or non-ascii (above 127)
+-fn string_ascii_mask(byte_vec: SimdVecu8_16) -> SimdVecu8_16 {
+-    simd_or_16(
+-        simd_eq_16(byte_vec, QUOTE_16),
+-        simd_or_16(
+-            simd_eq_16(byte_vec, BACKSLASH_16),
+-            simd_or_16(
+-                simd_gt_16(byte_vec, ASCII_MAX_16),
+-                simd_lt_16(byte_vec, CONTROL_16),
+-            )
+-        )
+-    )
++#[target_feature(enable = "neon")]
++fn scan_ascii(byte_vec: SimdVecu8_16) -> bool {
++    // Pairwise max preserves any non-ASCII or stop bit while reducing to eight bytes.
++    let tagged = simd_or_16(byte_vec, string_stop_mask(byte_vec));
++    let pairs = simd_pair_max_16(tagged, tagged);
++    simd_get_lane_16::<0>(simd_cast_u64_16(pairs)) & 0x8080_8080_8080_8080 != 0
+ }
+ 
+ #[rustfmt::skip]
