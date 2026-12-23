@@ -1,4 +1,4 @@
-name: Separate container depth checks from inlining in the Rust skip path
+name: Check just the Serde depth calculation without inlining the native dispatch
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -13,16 +13,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: [{"client": "core", "mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "thin", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "fat", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.88.0"}, {"client": "schema", "mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "thin", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "fat", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo_mix", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "release", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "core", "mode": "thin", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "core", "mode": "fat", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "core", "mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "core", "mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.88.0"}, {"client": "schema", "mode": "release", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "thin", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "fat", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo_mix", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "plain", "mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "plain", "mode": "thin", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "plain", "mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "plain", "mode": "release", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "plain", "mode": "thin", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "plain", "mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.100.1"}]
+        include: [{"client": "core", "mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "thin", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "thin", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "fat", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo_mix", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"client": "core", "mode": "release", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "core", "mode": "thin", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "core", "mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "release", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "thin", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "fat", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"client": "schema", "mode": "pgo_mix", "os": "ubuntu-24.04", "toolchain": "1.100.1"}]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
       CLIENT: ${{ matrix.client }}
-      LAYOUTS: "607 1229 2213 3823 5039 9433"
+      LAYOUTS: "181 821 1741 2797 4493 8527"
       ROUNDS: "8"
       PASSES: "3"
-      BATCH: "3.8"
-      RNG: "264785"
+      BATCH: "4.1"
+      RNG: "683403"
       WARM: "2"
       ISOLATE: "1"
       RAW: "1"
@@ -42,19 +42,14 @@ jobs:
           python3 lab/extra.py --locales --holdout
           case "$CLIENT" in
             core)
-              export VARS="base wsfinal+deskip wsfinal+deskip+deflat wsfinal+blazy wsfinal+blazyin wsfinal+bcontainers+deflat"
-              export CASES="go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW go/skip go/jD go/jS bitwarden/jD bitwarden/jS vsczh/jW grafja/jW ctzn/jW cldrja/jW npm/jW jquery/jW leaflet/jW cars/jW world/jW vsru/jW nodered/jW grafde/jW cldrja/dom cldrja/skip vscode/jS vscode/jD arm64/jS arm64/jD perfmon/jS perfmon/jD cldrja/jV go/jV"
+              export VARS="base wsfinal wsfinal+deskip wsfinal+bcontainers wsfinal+bstring"
+              export CASES="go/jW twitter/jW electron/jW bitwarden/jW citm_catalog/jW twitter/dom electron/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip webpack/jW go/skip go/jD go/jS bitwarden/jD bitwarden/jS vscode/jS vscode/jD arm64/jS arm64/jD perfmon/jS perfmon/jD go/jV"
               bash lab/compile.sh "$MODE"
               ;;
             schema)
-              export VARS="base wsfinal+deskip wsfinal+deskip+deflat wsfinal+blazy wsfinal+blazyin wsfinal+bcontainers+deflat"
+              export VARS="base wsfinal wsfinal+deskip wsfinal+bcontainers wsfinal+bstring"
               export CASES="go/jT electron/jT twitter/jT vscode/jT bitwarden/jT emoji/jT perfmon/jT arm64/jT cars/jT ctzn/jT go/jP electron/jP twitter/jP vscode/jP bitwarden/jP emoji/jP perfmon/jP arm64/jP cars/jP go/jM electron/jM twitter/jM vscode/jM bitwarden/jM emoji/jM perfmon/jM arm64/jM cars/jM ctzn/jM cldrja/jM grafja/jM citm_catalog/jM canada/jM idna/jM world/jM kanji/jM npm/jM go/jI twitter/jI electron/jI idna/jI cldrja/jI canada/jI ctzn/jK electron/jK cldrja/jK kanji/jK grafja/jK twitter/jK"
               bash lab/typed_run.sh
-              ;;
-            plain)
-              export VARS="base wsfinal+deskip wsfinal+deskip+deflat wsfinal+blazy wsfinal+blazyin"
-              export CASES="twitter/jN go/jN electron/jN npm/jN vscode/jN bitwarden/jN emoji/jN mime/jN cars/jN arm64/jN perfmon/jN twitter/jB go/jB electron/jB npm/jB vscode/jB bitwarden/jB emoji/jB mime/jB cars/jB arm64/jB perfmon/jB"
-              bash lab/plain.sh
               ;;
           esac
             for v in $VARS;do
