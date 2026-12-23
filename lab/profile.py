@@ -1,31 +1,39 @@
-import collections,os,sys,subprocess as sp,re
+import os,re,sys,subprocess as sp,collections
 from pathlib import Path
-cfg=sys.argv[1]
-exe=Path("out")/cfg/"base"
-sp.run(['cc','-shared','-O2','-fPIC','lab/sample.c','-o','sample.so'],check=True)
-os.sched_setaffinity(0,{min(os.sched_getaffinity(0))})
-samples={}
-for k in ['bitwarden','twitter','arm64','citm_catalog','canada']:
- for m in (['jD','jS','skip','dom'] if k in ['bitwarden','twitter','arm64'] else ['skip','dom']):
-    def run(it,env=None):
-        return int(sp.check_output([exe],text=True,input=f'{m} {k} {it} 0 none\n',env=env).split()[0])
-    count=max(2,round(3.2e9*5/run(5)))
-    run(count,dict(os.environ,LD_PRELOAD=str(Path('sample.so').resolve()),SAMPLE_OUT='sample.txt'))
-    samples[k,m]=collections.Counter(Path('sample.txt').read_text().split())
-addrs=sorted(set.union(*(set(x) for x in samples.values())))
-frames=sp.check_output(['addr2line','-e',exe,'-a','-i'],input=''.join(a+'\n' for a in addrs),text=True)
-syms={}
-for l in frames.splitlines():
- if l.startswith('0x'):
-    addr='%x'%int(l,16);syms[addr]=[]
- elif '/jiter/src/' in l:
-    syms[addr].append(l.split('/jiter/src/')[-1].split()[0])
- elif l.endswith('??:0') or l=='??:?':pass
- elif '/lab/src/' in l or 'main.rs:' in l:syms[addr].append('consumer')
- else:syms[addr].append('stdlib')
-for (k,m),data in samples.items():
- lines=collections.Counter()
- for a,n in data.items():
-    line=next((l for l in syms[a] if ':' in l),(syms[a] or ['other'])[0])
-    lines[line]+=n
- print('PROFILE',cfg,k,m,sum(data.values()),' '.join(f'{l}={v}' for l,v in lines.most_common(90)),flush=True)
+def short(s):
+ if 'decode_key' in s:return 'dkey'
+ if 'StringDecoderRange' in s and 'decode' in s:return 'range'
+ if 'StringDecoder' in s and 'decode' in s:return 'string'
+ if 'take_value_recursive' in s:return 'tree'
+ if 'object_key' in s:return 'obj'
+ if 'take_value_skip' in s:return 'skip'
+ if 'object_step' in s:return 'step'
+ if 'skip_whitespace' in s:return 'space'
+ if 'next_key' in s and 'jiter' in s:return 'next'
+ if 'object_first' in s:return 'first'
+ if 'decode_to_tape' in s:return 'tape'
+ if ('jsolo::walk' in s or 'observer::walk' in s):return 'walk'
+ if '::known_object' in s:return 'known'
+ if 'json' in s and 'peek' in s:return 'peek'
+ if 'jsolo' in s and 'visit_map' in s:return 'vis'
+ if 'parse_object' in s:return 'parseobj'
+ if 'jiter::' in s and 'python' in s and 'take' in s:return 'pytake'
+ return '-'
+def process(path):
+ dump=sp.check_output(['objdump','-dC','--no-show-raw-insn',path],text=True)
+ parts=re.split(r'(?m)^([a-f0-9]+) <(.+)>:\n',dump)[1:]
+ for addr,name,body in zip(*([iter(parts)]*3)):
+  fn=short(name)
+  if fn=='-' or '@plt' in name or '+0x' in name:continue
+  ix=re.findall(r'(?m)^\s*[0-9a-f]+:[ \t]*(\S+)[ \t]*(.*)$',body)
+  hist=collections.Counter(i[0] for i in ix)
+  outs=collections.Counter()
+  for k,arg in ix:
+   if k not in ('call','callq','bl','b','jmp','blr'):continue
+   if '<' in arg and '>' in arg:
+    dest=arg.split('<',1)[1].rsplit('>',1)[0]
+    if '+' in dest or dest==name:continue
+    out=short(dest)
+    if out!='-':outs[out]+=1
+  print('ASM',path.name,fn,hex(int(addr,16)),len(ix),' '.join(f'{x}={hist[x]}' for x in 'umov cmeq cmgt shrn fmov ldrb rbit clz tzcnt pmovmskb call bl'.split() if hist[x]),'to',','.join(f'{x}*{n}' for x,n in sorted(outs.items())))
+for p in sys.argv[1:]:process(Path(p))
