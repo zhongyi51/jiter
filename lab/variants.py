@@ -70,6 +70,80 @@ impl['match']=orig[:orig.index('    while let Some')]+'''    while let Some(&c) 
             _ => break,
         }
 '''+scan+'\n    }'
+
+for name,pattern,other in [('lf',"b'\\n'","b' ' | b'\\r' | b'\\t'"),('indent',"b'\\n' | b' '","b'\\r' | b'\\t'")]:
+    impl[name]=impl['match'].replace("b' ' | b'\\n' | b'\\r' =>",pattern+" =>").replace("b'\\t' =>",other+" =>")
+impl['lfguard']=orig.replace("    while let Some(b' ' | b'\\r' | b'\\t' | b'\\n') = data.get(index) {", '''    while let Some(&c) = data.get(index) {
+        if c != b'\\n' && c != b' ' {
+            if c == b'\\t' || c == b'\\r' {
+                index += 1;
+                continue;
+            }
+            break;
+        }''')
+impl['repeat']=loop+'''        'pairs: loop {
+            for _ in 0..16 {
+                if !data[index..].starts_with(b"  ") {
+                    break 'pairs;
+                }
+                index += 2;
+            }
+        }
+    }'''
+impl['unroll']=orig[:orig.index('    while let Some')]+'''    while let Some(&c) = data.get(index) {
+        if c == b'\\n' {
+            index += 1;
+            'pairs: loop {
+                for _ in 0..16 {
+                    if !data[index..].starts_with(b"  ") {
+                        break 'pairs;
+                    }
+                    index += 2;
+                }
+            }
+        } else if matches!(c, b' ' | b'\\r' | b'\\t') {
+            index += 1;
+        } else {
+            break;
+        }
+    }'''
+if v in ('ascii16','prefix4','ascii1'):
+    p=p.with_name('string_decoder.rs')
+    m=p.parent/'simd/mod.rs'
+    m.write_text(m.read_text().replace('mod fallback_string;', 'pub(crate) mod fallback_string;'))
+    s=p.read_text()
+    n=4 if v=='prefix4' else 16
+    if v=='ascii1':
+        code='''        let mut cursor = start;
+        while let Some(&c) = data.get(cursor) {
+            if !crate::simd::fallback_string::JSON_ASCII[c as usize] {
+                break;
+            }
+            cursor += 1;
+        }
+'''
+    else:
+        code='''        let mut cursor = start;
+        'ascii: while let Some(buf) = data.get(cursor..cursor + N) {
+            for i in 0..N {
+                if !crate::simd::fallback_string::JSON_ASCII[buf[i] as usize] {
+                    cursor += i;
+                    break 'ascii;
+                }
+            }
+            cursor += N;
+BREAK        }
+'''.replace('BREAK','            break;\n' if v=='prefix4' else '').replace('N)',str(n)+')').replace('0..N','0..'+str(n)).replace('+= N;','+= '+str(n)+';')
+    code+='''        if data.get(cursor) == Some(&b'"') {
+            // SAFETY: all bytes before this quote passed the ASCII table.
+            let text = to_str(&data[start..cursor], true, start, false)?;
+            return Ok((unsafe { StringOutput::data(text, true) }, cursor + 1));
+        }
+        match decode_string_chunk(data, cursor, true, allow_partial)? {'''
+    old='        match decode_string_chunk(data, start, true, allow_partial)? {'
+    assert s.count(old)==1
+    p.write_text(s.replace(old,code))
+    sys.exit()
 s=s[:a]+impl[v]+s[b:]
 if v in ('line','combo'):
     for fn in ('array_step','object_step'):
