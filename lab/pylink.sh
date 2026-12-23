@@ -18,6 +18,9 @@ for seed in $LAYOUTS;do
         script="$dir/focus.lds"
         printf 'SECTIONS { .focus : ALIGN(512) { . += %d; *(.text.*5parse15skip_whitespace*) . = ALIGN(512); } } INSERT AFTER .text;\n' "$offset" >"$script"
         if [[ -n ${LOCK_TEXT:-} ]];then
+            if [[ -n ${LOCK_TABLE:-} ]];then
+              printf 'SECTIONS { .jump : ALIGN(256) { BYTE(0); *(.rodata.*5parse15skip_whitespace*) . = ALIGN(256); } } INSERT AFTER .rodata;\n' >> "$script"
+            fi
             printf 'SECTIONS { .gap : { BYTE(0); . = ALIGN(4096); } } INSERT BEFORE .text;\n' >> "$script"
         fi
         options=("-Wl,-T,$script")

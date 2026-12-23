@@ -54,6 +54,12 @@ for v in $VARS;do
            objcopy -O binary --only-section=.text "$f" "$out/check.text"
            objcopy -O binary --only-section=.focus "$f" "$out/check.focus"
            test -s "$out/check.focus"
+           if [[ -n ${LOCK_TABLE:-} ]];then
+             objcopy -O binary --only-section=.rodata "$f" "$out/check.readonly"
+             objcopy -O binary --only-section=.jump "$f" "$out/check.jump"
+             test -s "$out/check.jump"
+             echo "METRIC rodata ${f##*/} $(sha256sum "$out/check.readonly" | cut -d' ' -f1) $(sha256sum "$out/check.jump"|cut -d' ' -f1) $(sha256sum "$out/check.focus"|cut -d' ' -f1)"
+           fi
            echo "Layout ${f##*/} $(sha256sum "$out/check.text" | cut -d' ' -f1) $(stat -c %s "$out/check.focus")"
         fi
         nm -SCn "$f" | awk -v f="${f##*/}" '/::skip_whitespace$|::take_value_recursive|>::object_key|::decode_key$|StringDecoder as .*::decode$|StringDecoderRange as .*::decode$|^.*[ tT]+(jsolo|observer)::main$/{n=$NF;if ($0~/::take_value_recursive/)n="value";if ($0~/>::object_key/)n="objkey";if ($0~/::decode_key$/)n="key";if ($0~/StringDecoder as /)n="decode";if ($0~/StringDecoderRange as /)n="range";print "SYM",f,$1,$2,n}'

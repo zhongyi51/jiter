@@ -13,21 +13,24 @@ jobs:
       fail-fast: false
       matrix:
         mode: ["release", "thin", "fat", "pgo", "py_fat"]
-        os: ["ubuntu-24.04-arm"]
+        os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base signedbyte unesteds uwide uboth upick ureuse usame uagain uonce ucont usilent"
-      LAYOUTS: "127 263 467 617 1381 2039"
-      ROUNDS: "10"
+      VARS: "base spaceword aftermore linews dualws tabws runpair"
+      LAYOUTS: "1427 2281 2719 3343 3761 4547 4751 5501"
+      ROUNDS: "12"
       SUITE: "arm"
-      BATCH: "3.3"
-      RNG: "9217"
+      BATCH: "3.2"
+      RNG: "8831"
       WARM: "2"
       ISOLATE: "1"
+      LOCK_TABLE: "1"
+      LOCK_TEXT: "1"
       RAW: "1"
-      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW go/skip go/jD go/jS citm_catalog/dom vsczh/jW vsczh/skip vsczh/dom grafja/jW grafja/skip grafja/dom ctzn/jW ctzn/skip ctzn/dom cldrja/jW cldrja/skip cldrja/dom kanji/dom kanji/skip twittermini/jW webpack/skip"
+      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW gospaces/jW gomini/jW electronmini/jW twittermini/jW go/skip go/jD go/jS wordpress/skip wordpress/dom citm_catalog/dom bitwarden/dom bitwarden/jD bitwarden/jS twittercrlf/jW electroncrlf/jW gocrlf/jW citm_catalogcrlf/jW twitterjackson/jW electronjackson/jW vsczh/jW grafja/jW ctzn/jW cldrja/jW"
+      FOCUS: "scan"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -39,16 +42,17 @@ jobs:
           rustc -vV
           python3 lab/docs.py
           python3 lab/formats.py
+          bash lab/pretty.sh
+          python3 lab/endings.py
           python3 lab/extra.py --locales
           if [[ $MODE == py_fat ]];then
-            export VARS="base signedbyte uboth ureuse uagain uonce"
-            export CASES="twitter/keys twitter/none twitter/all electron/keys electron/none go/keys canada/keys cldr/keys emoji/keys idna/keys kanji/keys citm_catalog/keys webpack/keys vsczh/keys grafja/keys ctzn/keys cldrja/keys ctzn/none vsczh/none cldrja/none grafja/none"
-            export PY_RELINK=1 PY_FIXED=0 PY_WHEEL=1
+            export VARS="base spaceword linews dualws tabws"
+            export CASES="go/keys wordpress/keys wptheme/keys gutenberg/keys godot/keys twitter/keys twitter/none twitter/all twittermini/keys electron/keys electron/none electron/all bitwarden/keys vscode/keys citm_catalog/keys freecad/keys mime/keys perfmon/keys cldr/keys emoji/keys canada/keys gospaces/keys twittercrlf/keys electroncrlf/keys vsczh/keys grafja/keys ctzn/keys cldrja/keys"
+            export PY_RELINK=1 PY_FIXED=8 PY_WHEEL=1
             export BATCH=6.4 ROUNDS=16 RAW=1
             for k in VARS CASES PY_RELINK PY_WHEEL BATCH ROUNDS RAW;do echo "$k=${!k}" >> "$GITHUB_ENV";done
             bash lab/wheels.sh
           else
             bash lab/compile.sh "$MODE"
-            for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
           fi
       - run: python3 lab/measure.py "$MODE"

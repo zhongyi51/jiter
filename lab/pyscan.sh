@@ -16,6 +16,9 @@ for seed in 0 $LAYOUTS;do
         if [[ -f $out.$seed/focus.lds ]];then
            focus=$(objcopy -O binary --only-section=.focus "$f" /dev/stdout | wc -c)
            test "$focus" -eq 512
+           if [[ -n ${LOCK_TABLE:-} ]];then
+             echo "METRIC rodata $name $(objcopy -O binary --only-section=.rodata "$f" /dev/stdout|sha256sum|cut -d' ' -f1) $(objcopy -O binary --only-section=.jump "$f" /dev/stdout|sha256sum|cut -d' ' -f1) $(objcopy -O binary --only-section=.focus "$f" /dev/stdout|sha256sum|cut -d' ' -f1)"
+           fi
         fi
     fi
     echo "Layout $name $(text_hash "$f") $focus"

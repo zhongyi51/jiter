@@ -7,6 +7,9 @@ names=sys.argv[1:]
 if '--locales' in names:
  files.update(json.loads(Path('lab/locale.json').read_text()))
  names.remove('--locales')
+if '--holdout' in names:
+ files.update(json.loads(Path('lab/holdout.json').read_text()))
+ names.remove('--holdout')
 for k,(repo,c,path,blob) in files.items():
  if names and k not in names:continue
  f=root/(k+'.json')

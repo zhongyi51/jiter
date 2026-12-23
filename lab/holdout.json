@@ -1,0 +1,50 @@
+{
+ "npm": [
+  "npm/cli",
+  "7acc37758c66bd6c7fb04d80e21b61c2e886a71a",
+  "package-lock.json",
+  "6c36f7d0fb4027032667b24dd6fc293dc1bf0f04"
+ ],
+ "jquery": [
+  "jquery/jquery",
+  "1bb74a971d615351d3b9af62ef8a0f0e4b1a6286",
+  "package-lock.json",
+  "c5ccc3a535b0c830a69e38d0abc764a3f6d0d699"
+ ],
+ "leaflet": [
+  "Leaflet/Leaflet",
+  "56414c49f2aba2cd42231677a4a91892155d4d08",
+  "package-lock.json",
+  "c0e1c0c935559680c92aba922c524a9205e628d4"
+ ],
+ "cars": [
+  "vega/vega",
+  "2e4001aadc3a65f574530dcec3e69b3e3aa8762e",
+  "docs/data/cars.json",
+  "1d56d3fa6da01af9ece2d6397892fe5bb6f47c3d"
+ ],
+ "world": [
+  "vega/vega",
+  "2e4001aadc3a65f574530dcec3e69b3e3aa8762e",
+  "docs/data/world-110m.json",
+  "a1ce852de6f2713c94c0c284039506ca2d4f3dee"
+ ],
+ "vsru": [
+  "microsoft/vscode-loc",
+  "08d3d9bcc308ad3acbc578ddbf13a5e0e25567ce",
+  "i18n/vscode-language-pack-ru/translations/main.i18n.json",
+  "0e8d2e9da4ae284adf3f913dcd727b6e85a753b8"
+ ],
+ "nodered": [
+  "node-red/node-red",
+  "3d7a7c4b7432a52189bce4fc53fbdd8b8e281252",
+  "packages/node_modules/@node-red/editor-client/locales/ja/editor.json",
+  "dce1b359ac50a49a64e631c9ac5b1fe21a7b4eb5"
+ ],
+ "grafde": [
+  "grafana/grafana",
+  "c1dd62687c58627a154303d28416a53ecd9a5272",
+  "public/locales/de-DE/grafana.json",
+  "2561a5ca3dbffc90abfc404cb9e632c5f423f9cd"
+ ]
+}
