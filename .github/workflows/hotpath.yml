@@ -6,33 +6,31 @@ permissions:
   contents: read
 jobs:
   compare:
-    name: compare (${{ matrix.mode }}, ${{ matrix.os }}, ${{ matrix.toolchain }})
     if: github.repository == 'zhongyi51/jiter'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
-        include: [{"mode": "release", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "release", "os": "ubuntu-24.04", "toolchain": "1.95.0"}, {"mode": "nojump", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}]
+        mode: ["release", "thin", "pgo"]
+        os: ["ubuntu-24.04"]
+        toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base"
-      LAYOUTS: "61 101 433 1811 487 853 1777 2131 2579 3923 6803 7801"
-      ROUNDS: "8"
+      VARS: "base wsfinal"
+      LAYOUTS: "317 647 911 1103 2351 2437 2767 3187 3967 4481 5569 5737 6221 6581 7333 7933 8641 8807 9463 9907"
+      ROUNDS: "12"
       SUITE: "arm"
-      BATCH: "2.6"
-      RNG: "99643"
+      BATCH: "4"
+      RNG: "32417"
       WARM: "2"
       ISOLATE: "1"
       RAW: "1"
-      PASSES: "3"
       LOCK_TEXT: "1"
       LOCK_TABLE: "1"
-      LOCK_LIMIT: "4"
-      BENCH: "probe"
-      TRAIN: "probe.txt"
-      CASES: "twitter/dom twitter/build twitter/drop twitter/skip twitter/strings twitter/keys twitter/values twitter/ranges twitter/owned twitter/scratch electron/dom electron/build electron/drop electron/skip electron/strings electron/keys electron/values electron/ranges electron/owned electron/scratch go/dom go/build go/drop go/skip go/strings go/keys go/values go/ranges go/owned go/scratch twittermini/dom twittermini/build twittermini/drop gospaces/dom citm_catalog/dom bitwarden/dom nodered/strings grafja/keys nodered/keys cldrja/keys vsczh/dom vsczh/keys citm_catalogcrlf/dom grafja/dom cldrja/dom vsczh/scratch"
+      PASSES: "3"
+      CASES: "twitter/jW twitter/dom twittermini/dom twitter/skip electron/jW electron/dom bitwarden/dom citm_catalog/dom go/dom go/jW wordpress/jW nodered/jW grafja/jW gospaces/jW idna/jW"
       FOCUS: "scan"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -46,15 +44,6 @@ jobs:
           python3 lab/docs.py
           python3 lab/pingo.py
           python3 lab/formats.py
-          python3 lab/endings.py
           python3 lab/extra.py --locales --holdout
-          if [[ $(uname -m) == aarch64 ]]; then
-            export VARS="base wsfinal+signedbyte signedbyte wsfinal+signedbyte+armhot"
-          else
-            export VARS="base wsfinal+signedbyte spaceword"
-          fi
-          echo "VARS=$VARS" >> "$GITHUB_ENV"
-          if [[ $MODE == *nojump ]];then export FLAGS="-Cjump-tables=no";fi
-          bash lab/compile.sh "$MODE"
-          for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
+          bash lab/shadows.sh "$MODE"
       - run: python3 lab/replicate.py "$MODE"
