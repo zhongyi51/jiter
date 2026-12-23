@@ -1,0 +1,98 @@
+--- a/crates/jiter/src/serde.rs
++++ b/crates/jiter/src/serde.rs
+@@ -282,11 +282,22 @@
+         self.depth -= 1;
+     }
+ 
++    fn skip_value(&mut self) -> Result<(), JsonError> {
++        let peek = self.parser.peek()?;
++        take_value_skip(
++            peek,
++            &mut self.parser,
++            &mut self.tape,
++            || Self::skip_recursion_budget(self.recursion_limit, self.depth),
++            self.allow_inf_nan,
++        )
++    }
++
+     /// Remaining depth budget for [`take_value_skip`] (`u8`-limited); `u8::MAX` when disabled.
+-    fn skip_recursion_budget(&self) -> u8 {
+-        match self.recursion_limit {
++    fn skip_recursion_budget(limit: Option<usize>, depth: usize) -> u8 {
++        match limit {
+             None => u8::MAX,
+-            Some(limit) => limit.saturating_sub(self.depth).try_into().unwrap_or(u8::MAX),
++            Some(limit) => limit.saturating_sub(depth).try_into().unwrap_or(u8::MAX),
+         }
+     }
+ }
+@@ -418,15 +429,7 @@
+ 
+     /// Skip the next value without decoding it.
+     fn deserialize_ignored_any<V: Visitor<'de>>(self, visitor: V) -> Result<V::Value, Self::Error> {
+-        let peek = self.parser.peek()?;
+-        let recursion_limit = self.skip_recursion_budget();
+-        take_value_skip(
+-            peek,
+-            &mut self.parser,
+-            &mut self.tape,
+-            recursion_limit,
+-            self.allow_inf_nan,
+-        )?;
++        self.skip_value()?;
+         visitor.visit_unit()
+     }
+ 
+@@ -613,7 +616,7 @@
+     /// The next key, with its colon consumed, or `None` (consuming `}`) at the end.
+     fn step(&mut self) -> Result<Option<StringOutput<'_, 'de>>, Error> {
+         if std::mem::take(&mut self.pending_value) {
+-            <de::IgnoredAny as de::Deserialize>::deserialize(&mut *self.de)?;
++            self.de.skip_value()?;
+         }
+         let output = if std::mem::take(&mut self.first) {
+             self.de.parser.object_first::<StringDecoder>(&mut self.de.tape)?
+--- a/crates/jiter/src/jiter.rs
++++ b/crates/jiter/src/jiter.rs
+@@ -289,7 +289,7 @@
+             peek,
+             &mut self.parser,
+             &mut self.tape,
+-            DEFAULT_RECURSION_LIMIT,
++            || DEFAULT_RECURSION_LIMIT,
+             self.allow_inf_nan,
+         )
+         .map_err(Into::into)
+--- a/crates/jiter/src/value.rs
++++ b/crates/jiter/src/value.rs
+@@ -866,11 +866,12 @@
+ 
+ /// like `take_value`, but nothing is returned, should be faster than `take_value`, useful when you don't care
+ /// about the value, but just want to consume it
++#[inline]
+ pub(crate) fn take_value_skip(
+     peek: Peek,
+     parser: &mut Parser,
+     tape: &mut Tape,
+-    recursion_limit: u8,
++    recursion_limit: impl FnOnce() -> u8,
+     allow_inf_nan: bool,
+ ) -> Result<(), JsonError> {
+     match peek {
+@@ -880,14 +881,14 @@
+         Peek::String => parser.consume_string::<StringDecoderRange>(tape, false).map(drop),
+         Peek::Array => {
+             if let Some(next_peek) = parser.array_first()? {
+-                take_value_skip_recursive(next_peek, ARRAY, parser, tape, recursion_limit, allow_inf_nan)
++                take_value_skip_recursive(next_peek, ARRAY, parser, tape, recursion_limit(), allow_inf_nan)
+             } else {
+                 Ok(())
+             }
+         }
+         Peek::Object => {
+             if parser.object_first::<StringDecoderRange>(tape)?.is_some() {
+-                take_value_skip_recursive(parser.peek()?, OBJECT, parser, tape, recursion_limit, allow_inf_nan)
++                take_value_skip_recursive(parser.peek()?, OBJECT, parser, tape, recursion_limit(), allow_inf_nan)
+             } else {
+                 Ok(())
+             }
