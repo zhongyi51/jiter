@@ -6,27 +6,27 @@ permissions:
   contents: read
 jobs:
   compare:
-    name: compare (${{ matrix.mode }}, ${{ matrix.os }}, ${{ matrix.toolchain }})
     if: github.repository == 'zhongyi51/jiter'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
-        include: [{"mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "nojump", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "pgo_nojump", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.88.0"}, {"mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.95.0"}]
+        mode: ["release", "thin", "fat", "pgo", "pgo_hold"]
+        os: ["ubuntu-24.04-arm"]
+        toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base"
-      LAYOUTS: "47 1289 1951 2801 3709 7331"
-      ROUNDS: "8"
+      VARS: "base wsfinal+signedbyte wsfinal+signedbyte+armhot wsfinal+signedbyte+armhint wsfinal+signedbyte+head32 wsfinal+signedbyte+armhelper wsfinal+signedbyte+armhintboth wsfinal+signedbyte+armblocks"
+      LAYOUTS: "359 773 1301 2591 3517 9013"
+      ROUNDS: "14"
       SUITE: "arm"
-      BATCH: "3.4"
-      RNG: "43719"
+      BATCH: "3.1"
+      RNG: "6509"
       WARM: "2"
       ISOLATE: "1"
       RAW: "1"
-      PASSES: "3"
       CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW gospaces/jW gomini/jW electronmini/jW twittermini/jW go/skip go/jD go/jS wordpress/skip wordpress/dom citm_catalog/dom bitwarden/dom bitwarden/jD bitwarden/jS twittercrlf/jW electroncrlf/jW gocrlf/jW citm_catalogcrlf/jW vsczh/jW grafja/jW ctzn/jW cldrja/jW npm/jW jquery/jW leaflet/jW cars/jW world/jW vsru/jW nodered/jW grafde/jW vsczh/dom grafja/dom cldrja/dom grafja/skip cldrja/skip vsczh/skip kanji/skip"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -42,13 +42,7 @@ jobs:
           python3 lab/formats.py
           python3 lab/endings.py
           python3 lab/extra.py --locales --holdout
-          if [[ $(uname -m) == aarch64 ]]; then
-            export VARS="base wsfinal+signedbyte signedbyte wsfinal"
-          else
-            export VARS="base wsfinal+signedbyte spaceword firstctrl"
-          fi
-          echo "VARS=$VARS" >> "$GITHUB_ENV"
-          if [[ $MODE == *nojump ]];then export FLAGS="-Cjump-tables=no";fi
+          if [[ $MODE == pgo_hold ]];then export TRAIN=held.txt;fi
           bash lab/compile.sh "$MODE"
           for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
-      - run: python3 lab/replicate.py "$MODE"
+      - run: python3 lab/measure.py "$MODE"

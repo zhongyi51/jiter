@@ -1,0 +1,75 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -224,10 +224,14 @@
+     }
+ 
+     /// private method to get an object key, then consume the colon which should follow
++    #[cfg_attr(target_arch = "aarch64", inline(always))]
+     fn object_key<'t, D: AbstractStringDecoder<'t, 'j>>(&mut self, tape: &'t mut Tape) -> Result<D::Output, JsonError>
+     where
+         'j: 't,
+     {
++        #[cfg(target_arch = "aarch64")]
++        let (output, index) = D::decode_key(self.data, self.index, tape)?;
++        #[cfg(not(target_arch = "aarch64"))]
+         let (output, index) = D::decode(self.data, self.index, tape, false)?;
+         self.index = index;
+         if let Some(next) = self.eat_whitespace() {
+--- a/crates/jiter/src/string_decoder.rs
++++ b/crates/jiter/src/string_decoder.rs
+@@ -21,6 +21,15 @@
+         tape: &'t mut Tape,
+         allow_partial: bool,
+     ) -> Result<(Self::Output, usize), JsonError>;
++
++    #[cfg(target_arch = "aarch64")]
++    fn decode_key(
++        data: &'j [u8],
++        index: usize,
++        tape: &'t mut Tape,
++    ) -> Result<(Self::Output, usize), JsonError> {
++        Self::decode(data, index, tape, false)
++    }
+ }
+ 
+ pub struct StringDecoder;
+@@ -113,6 +122,28 @@
+     'j: 't,
+ {
+     type Output = StringOutput<'t, 'j>;
++
++    #[cfg(target_arch = "aarch64")]
++    fn decode_key(
++        data: &'j [u8],
++        index: usize,
++        tape: &'t mut Tape,
++    ) -> Result<(Self::Output, usize), JsonError> {
++        let start = index + 1;
++        let mut pos = start;
++        for chunk in data[start..].as_chunks::<16>().0 {
++            if let Some(n) = chunk.iter().position(|&c| !crate::simd::JSON_ASCII[c as usize]) {
++                if chunk[n] == b'"' {
++                    let key = to_str(&data[start..pos + n], true, start, false)?;
++                    // SAFETY: The ASCII table accepts only unescaped ASCII.
++                    return Ok((unsafe { StringOutput::data(key, true) }, pos + n + 1));
++                }
++                break;
++            }
++            pos += 16;
++        }
++        Self::decode(data, index, tape, false)
++    }
+ 
+     fn decode(
+         data: &'j [u8],
+--- a/crates/jiter/src/simd/mod.rs
++++ b/crates/jiter/src/simd/mod.rs
+@@ -7,6 +7,8 @@
+ #[cfg(target_arch = "x86_64")]
+ mod x86_64;
+ 
++#[cfg(target_arch = "aarch64")]
++pub(crate) use fallback_string::JSON_ASCII;
+ pub(crate) use fallback_int::decode_int_chunk as decode_int_chunk_small;
+ pub(crate) use number::{NumberChunk, decode_number_chunk};
+ 
