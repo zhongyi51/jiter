@@ -57,6 +57,10 @@ def bench(v,c,n):
  assert check.setdefault(key,(r,t,h))==(r,t,h),(v,c,out,check[key])
  return ns
 def start(v):
+ if os.getenv('PY_WHEEL'):
+  directory=root/('base' if v=='aa' else v)
+  env={**os.environ,'PYTHONHASHSEED':str(seed or 17)}
+  return subprocess.Popen([sys.executable,'lab/python_worker.py',str(directory)],stdin=-1,stdout=-1,text=True,env=env)
  f=root/(('base' if v=='aa' else v)+('.'+str(seed) if seed else ''))
  return subprocess.Popen([str(f)],stdin=-1,stdout=-1,text=True)
 for seed in seeds:
