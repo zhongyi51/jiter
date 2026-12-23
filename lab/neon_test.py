@@ -9,7 +9,7 @@ def build(text):
  code='#![allow(unused)]\n'+text[:text.index('use crate::errors')]
  code+=text[text.index('type SimdVecu8_16'):text.index('const ZERO_DIGIT_U8_8')]
  code+=text[text.index('const QUOTE_16:'):text.index('#[inline(always)]',text.index('const QUOTE_16:'))]
- for method in ('mask_to_u64','string_ascii_mask','string_stop_mask','scan_ascii'):
+ for method in ('mask_to_u64','string_ascii_mask','string_stop_mask','scan_ascii','needs_scalar_scan'):
   if 'fn '+method+'(' in text:code+=body(text,method)
  code+=text[text.index('fn load_slice('):text.index('\n}',text.index('fn load_slice('))+2]
  code+=r'''
@@ -47,9 +47,10 @@ fn main(){
     println!("VERIFIED {n} NEON inputs");
 }
 '''
- fast='fn scan_ascii(' in text
+ pred='needs_scalar_scan'if 'fn needs_scalar_scan(' in text else 'scan_ascii'
+ fast='fn '+pred+'(' in text
  needs='fn string_stop_mask(byte_vec: SimdVecu8_16, special:' in text
- return code.replace('@ASCII@','assert_eq!(scan_ascii(v),special!=0);'if fast else 'let mask=string_ascii_mask(v);assert_eq!(mask_to_u64(mask),special);').replace('@STOP@','string_stop_mask(v, mask)'if needs else 'string_stop_mask(v)')
+ return code.replace('@ASCII@','assert_eq!('+pred+'(v),special!=0);' if fast else 'let mask=string_ascii_mask(v);assert_eq!(mask_to_u64(mask),special);').replace('@STOP@','string_stop_mask(v, mask)'if needs else 'string_stop_mask(v)')
 for v in os.environ['VARS'].split():
  if '+' in v or v=='wsfinal':continue
  with tempfile.TemporaryDirectory()as d:
