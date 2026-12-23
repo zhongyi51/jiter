@@ -1,4 +1,4 @@
-name: Verify the shared serde skip helper in a separate downstream consumer
+name: Check Serde skip results, recursion and visitor behavior
 on:
   push:
     branches: ['experiment/hotpath-matrix']
@@ -6,41 +6,56 @@ permissions:
   contents: read
 jobs:
   compare:
-    name: compare (${{ matrix.mode }}, ${{ matrix.os }}, ${{ matrix.toolchain }})
     if: github.repository == 'zhongyi51/jiter'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 49
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
-        include: [{"os": "ubuntu-24.04", "mode": "release", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04", "mode": "thin", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04", "mode": "fat", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04", "mode": "pgo", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04", "mode": "pgo_mix", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04", "mode": "pgo", "toolchain": "1.88.0"}, {"os": "ubuntu-24.04-arm", "mode": "release", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04-arm", "mode": "thin", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04-arm", "mode": "fat", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04-arm", "mode": "pgo", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04-arm", "mode": "pgo_mix", "toolchain": "1.100.1"}, {"os": "ubuntu-24.04-arm", "mode": "pgo", "toolchain": "1.88.0"}]
+        mode: ["verify", "mutation"]
+        os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
+        toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base deskip deskipin deskipout wsfinal+signedbyte wsfinal+signedbyte+deskip"
-      LAYOUTS: "269 757 1249 2003 3571 5189 6007 9643"
-      ROUNDS: "8"
+      VARS: "base deskip wsfinal+signedbyte+deskip"
+      LAYOUTS: "37 89 197 313 401 839"
+      ROUNDS: "10"
       SUITE: "arm"
-      BATCH: "3.5"
-      RNG: "22889"
+      BATCH: "2.8"
+      RNG: "2053"
       WARM: "2"
       ISOLATE: "1"
-      RAW: "1"
-      CASES: "go/jT electron/jT twitter/jT vscode/jT bitwarden/jT emoji/jT perfmon/jT arm64/jT cars/jT ctzn/jT go/jP electron/jP twitter/jP vscode/jP bitwarden/jP emoji/jP perfmon/jP arm64/jP cars/jP go/jM electron/jM twitter/jM vscode/jM bitwarden/jM emoji/jM perfmon/jM arm64/jM cars/jM ctzn/jM cldrja/jM grafja/jM citm_catalog/jM canada/jM idna/jM world/jM kanji/jM npm/jM go/jI twitter/jI electron/jI idna/jI cldrja/jI canada/jI ctzn/jK electron/jK cldrja/jK kanji/jK grafja/jK twitter/jK"
-      PASSES: "2"
+      RAW: "0"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          repository: samuelcolvin/json-cases
+          ref: b8990028f7433dacde859a002c8283e45c13767c
+          persist-credentials: false
+          path: json-cases
+      - uses: taiki-e/install-action@5b4d68e2e660441203ab128a23676f1e4faf1532
+        if: matrix.mode == 'mutation'
+        with:
+          tool: cargo-mutants,cargo-nextest
       - run: |
           uname -m
           lscpu | head -20
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
           rustc -vV
+          if [[ "$MODE" == mutation ]];then
+            export TEST_PATCHES=deskip
+            bash lab/mutate.sh
+            exit
+          fi
           python3 lab/docs.py
-          python3 lab/pingo.py
           python3 lab/formats.py
           python3 lab/endings.py
           python3 lab/extra.py --locales --holdout
-          bash lab/typed_run.sh
-      - run: python3 lab/replicate.py "$MODE"
+          bash lab/skiptest.sh
+          bash lab/native.sh
+          python3 lab/exact.py
+          bash lab/testpy.sh
