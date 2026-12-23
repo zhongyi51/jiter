@@ -8,42 +8,50 @@ jobs:
   compare:
     if: github.repository == 'zhongyi51/jiter'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 45
+    timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
-        mode: ["mutation"]
+        mode: ["release", "thin", "fat", "pgo"]
         os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
       VARS: "base"
-      LAYOUTS: "37 89 197 313 401 839"
+      LAYOUTS: "173 619 1147 3307 139 277 523 733 1129 2341"
       ROUNDS: "10"
       SUITE: "arm"
-      BATCH: "2.8"
-      RNG: "2053"
+      BATCH: "3.3"
+      RNG: "12801"
       WARM: "2"
       ISOLATE: "1"
-      RAW: "0"
+      RAW: "1"
+      LOCK_TEXT: "1"
+      LOCK_TABLE: "1"
+      LOCK_LIMIT: "4"
+      PASSES: "2"
+      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW gospaces/jW gomini/jW electronmini/jW twittermini/jW go/skip go/jD go/jS wordpress/skip wordpress/dom citm_catalog/dom bitwarden/dom bitwarden/jD bitwarden/jS twittercrlf/jW electroncrlf/jW gocrlf/jW citm_catalogcrlf/jW vsczh/jW grafja/jW ctzn/jW cldrja/jW npm/jW jquery/jW leaflet/jW cars/jW world/jW vsru/jW nodered/jW grafde/jW vsczh/dom grafja/dom cldrja/dom grafja/skip cldrja/skip vsczh/skip kanji/skip"
+      FOCUS: "scan"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        with:
-          repository: samuelcolvin/json-cases
-          ref: b8990028f7433dacde859a002c8283e45c13767c
-          persist-credentials: false
-          path: json-cases
-      - uses: taiki-e/install-action@5b4d68e2e660441203ab128a23676f1e4faf1532
-        with:
-          tool: cargo-mutants,cargo-nextest
       - run: |
           uname -m
           lscpu | head -20
-          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component clippy,rustfmt
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --component llvm-tools-preview
           rustc -vV
-          export TEST_PATCHES="wsfinal signedbyte"
-          bash lab/mutate.sh
+          python3 lab/docs.py
+          python3 lab/formats.py
+          python3 lab/endings.py
+          python3 lab/extra.py --locales --holdout
+          if [[ $(uname -m) == aarch64 ]]; then
+            export VARS="base signedbyte firstctrl firstctrl+signedbyte dualws startctrl"
+          else
+            export VARS="base firstctrl+signedbyte dualws startctrl"
+          fi
+          echo "VARS=$VARS" >> "$GITHUB_ENV"
+          bash lab/compile.sh "$MODE"
+          for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
+      - run: python3 lab/replicate.py "$MODE"

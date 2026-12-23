@@ -10,7 +10,7 @@ if [[ -n ${DEST:-} && (${bin##*/} == jsolo* || ${bin##*/} == observer*) ]]; then
    for seed in $LAYOUTS; do
       args[i+1]="$DEST.$seed"
       opt=()
-      if [[ -n ${FOCUS:-} ]];then
+      if [[ -n ${FOCUS:-} ]] && (( n < ${LOCK_LIMIT:-9999} )); then
         script="$DEST.$seed.lds"
         offset=$((16*(n%4)))
         extent=512

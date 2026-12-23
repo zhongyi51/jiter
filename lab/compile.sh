@@ -50,7 +50,7 @@ for v in $VARS;do
     for seed in 0 $LAYOUTS;do
         f=$out/$v; if [ "$seed" != 0 ];then f=$f.$seed;fi
         test -x "$f"
-        if [[ -n ${FOCUS:-} && $seed != 0 ]];then
+        if [[ -n ${FOCUS:-} && $seed != 0 && -f "$f.lds" ]];then
            objcopy -O binary --only-section=.text "$f" "$out/check.text"
            objcopy -O binary --only-section=.focus "$f" "$out/check.focus"
            test -s "$out/check.focus"
