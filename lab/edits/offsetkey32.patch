@@ -1,0 +1,117 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -224,10 +224,14 @@
+     }
+ 
+     /// private method to get an object key, then consume the colon which should follow
++    #[cfg_attr(target_arch = "aarch64", inline(always))]
+     fn object_key<'t, D: AbstractStringDecoder<'t, 'j>>(&mut self, tape: &'t mut Tape) -> Result<D::Output, JsonError>
+     where
+         'j: 't,
+     {
++        #[cfg(target_arch = "aarch64")]
++        let (output, index) = D::decode_key(self.data, self.index, tape)?;
++        #[cfg(not(target_arch = "aarch64"))]
+         let (output, index) = D::decode(self.data, self.index, tape, false)?;
+         self.index = index;
+         if let Some(next) = self.eat_whitespace() {
+--- a/crates/jiter/src/string_decoder.rs
++++ b/crates/jiter/src/string_decoder.rs
+@@ -21,6 +21,11 @@
+         tape: &'t mut Tape,
+         allow_partial: bool,
+     ) -> Result<(Self::Output, usize), JsonError>;
++
++    #[cfg(target_arch = "aarch64")]
++    fn decode_key(data: &'j [u8], index: usize, tape: &'t mut Tape) -> Result<(Self::Output, usize), JsonError> {
++        Self::decode(data, index, tape, false)
++    }
+ }
+ 
+ pub struct StringDecoder;
+@@ -114,6 +119,20 @@
+ {
+     type Output = StringOutput<'t, 'j>;
+ 
++    #[cfg(target_arch = "aarch64")]
++    fn decode_key(data: &'j [u8], index: usize, tape: &'t mut Tape) -> Result<(Self::Output, usize), JsonError> {
++        let start = index + 1;
++        let mut scan = start;
++        if let Some(chunk) = data[start..].first_chunk::<32>() {
++            match chunk.iter().position(|&b| !crate::simd::JSON_ASCII[b as usize]) {
++                Some(len) if chunk[len] == b'"' => return string_end(data, start, start + len, true),
++                None => scan += chunk.len(),
++                _ => {}
++            }
++        }
++        decode_from(data, start, scan, tape, false)
++    }
++
+     fn decode(
+         data: &'j [u8],
+         index: usize,
+@@ -121,21 +140,38 @@
+         allow_partial: bool,
+     ) -> Result<(Self::Output, usize), JsonError> {
+         let start = index + 1;
+-
+-        match decode_string_chunk(data, start, true, allow_partial)? {
+-            (StringChunk::StringEnd, ascii_only, index) => {
+-                let s = to_str(&data[start..index], ascii_only, start, index == data.len())?;
+-                // SAFETY: `ascii_only` tracks whether the decoded string contains only ASCII.
+-                Ok((
+-                    unsafe { StringOutput::data(s, ascii_only) },
+-                    (index + 1).min(data.len()),
+-                ))
+-            }
+-            (StringChunk::Backslash, ascii_only, index) => {
+-                decode_to_tape(data, index, tape, start, ascii_only, allow_partial)
+-            }
+-        }
+-    }
++        decode_from(data, start, start, tape, allow_partial)
++    }
++}
++
++fn decode_from<'t, 'j: 't>(
++    data: &'j [u8],
++    start: usize,
++    scan: usize,
++    tape: &'t mut Tape,
++    allow_partial: bool,
++) -> Result<(StringOutput<'t, 'j>, usize), JsonError> {
++    match decode_string_chunk(data, scan, true, allow_partial)? {
++        (StringChunk::StringEnd, ascii_only, index) => string_end(data, start, index, ascii_only),
++        (StringChunk::Backslash, ascii_only, index) => {
++            decode_to_tape(data, index, tape, start, ascii_only, allow_partial)
++        }
++    }
++}
++
++#[inline]
++fn string_end<'t, 'j: 't>(
++    data: &'j [u8],
++    start: usize,
++    index: usize,
++    ascii_only: bool,
++) -> Result<(StringOutput<'t, 'j>, usize), JsonError> {
++    let s = to_str(&data[start..index], ascii_only, start, index == data.len())?;
++    // SAFETY: `ascii_only` tracks whether the decoded string contains only ASCII.
++    Ok((
++        unsafe { StringOutput::data(s, ascii_only) },
++        (index + 1).min(data.len()),
++    ))
+ }
+ 
+ /// Cap on the tape capacity reserved when a string turns out to contain escapes. The rest of the
+--- a/crates/jiter/src/simd/mod.rs
++++ b/crates/jiter/src/simd/mod.rs
+@@ -8,6 +8,8 @@
+ mod x86_64;
+ 
+ pub(crate) use fallback_int::decode_int_chunk as decode_int_chunk_small;
++#[cfg(target_arch = "aarch64")]
++pub(crate) use fallback_string::JSON_ASCII;
+ pub(crate) use number::{NumberChunk, decode_number_chunk};
+ 
+ use crate::errors::JsonError;
