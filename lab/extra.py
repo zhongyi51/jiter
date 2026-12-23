@@ -1,0 +1,13 @@
+from pathlib import Path
+import hashlib,json,re,sys
+import subprocess as sp
+root=Path('data')
+for k,(repo,c,path,blob) in json.loads(Path('lab/extra.json').read_text()).items():
+ if len(sys.argv)>1 and k not in sys.argv[1:]:continue
+ f=root/(k+'.json')
+ if not f.exists():
+  sp.run(['curl','-fsSL','--retry','3','--max-time','50','https://raw.githubusercontent.com/'+repo+'/'+c+'/'+path,'-o',f],check=True)
+ b=f.read_bytes()
+ assert hashlib.sha1(b'blob '+str(len(b)).encode()+bytes([0])+b).hexdigest()==blob,(k,len(b))
+ v=json.loads(b)
+ print('HOLD',k,len(b),b.count(b'\t'),b.count(b'\n'),hashlib.sha256(b).hexdigest())

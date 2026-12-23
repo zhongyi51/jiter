@@ -1,0 +1,38 @@
+{
+ "wordpress": [
+  "WordPress/wordpress-develop",
+  "23291df63f50138470efcc0d37fbea7fcac3d117",
+  "package-lock.json",
+  "77cb8b4e307b566de57a459f075d0f3cf1339ee6"
+ ],
+ "wptheme": [
+  "WordPress/wordpress-develop",
+  "23291df63f50138470efcc0d37fbea7fcac3d117",
+  "src/wp-content/themes/twentytwentyfive/theme.json",
+  "51ce909fbb51884370c10af4a972d1e0f56c2273"
+ ],
+ "godot": [
+  "godotengine/godot-cpp",
+  "d5cc777a89d899665fb61f1650ef0dc0cf6488c4",
+  "gdextension/extension_api.json",
+  "10c2f34467af7250bcc7c8790d2c309182199d26"
+ ],
+ "webpack": [
+  "webpack/webpack",
+  "a4027f66c9c4378c805361bd4ebd63fbaa93a295",
+  "schemas/WebpackOptions.json",
+  "0dcdc31073e354de9a395d7560f61729ee94ff15"
+ ],
+ "kanji": [
+  "davidluzgouveia/kanji-data",
+  "00fd7079c3890f430759536f91aa5e854ec0ca4f",
+  "kanji.json",
+  "57fdd92ff2a5f383cfc0083024e6d583c5fd9af2"
+ ],
+ "gutenberg": [
+  "WordPress/gutenberg",
+  "b60829d7bfbdd33c59c0f5eb2057194a866ed484",
+  "package-lock.json",
+  "84271ab12e36fa77027590fa8ca197f6b4f84c88"
+ ]
+}
