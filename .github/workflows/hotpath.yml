@@ -13,21 +13,20 @@ jobs:
       fail-fast: false
       matrix:
         mode: ["release", "thin", "fat", "pgo"]
-        os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
+        os: ["ubuntu-24.04-arm"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base short early advance"
-      LAYOUTS: "23 101 163 227 337 571 653 883"
-      ROUNDS: "14"
-      SUITE: "standard"
-      BATCH: "3.6"
-      RNG: "2047"
-      WARM: "2"
+      VARS: "base private position small keep brief inline position+early"
+      LAYOUTS: "53 113 263 383 811 991"
+      ROUNDS: "12"
+      SUITE: "tune"
+      BATCH: "2.65"
+      RNG: "143"
+      WARM: "1"
       ISOLATE: "1"
       RAW: "0"
-      FOCUS: "scan"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:

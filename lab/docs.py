@@ -8,8 +8,10 @@ for src in (b/'data').glob('*.json.xz'):
 for key in ['true_object','medium_response','string_array','unicode_dense']:
  shutil.copy(b/(key+'.json'),p/(key+'.json'))
 urls={
+ 'cldr':'unicode-org/cldr-json/7d2b9cb11cec08f4d333ad73209deb3df0711c3b/cldr-json/cldr-annotations-full/annotations/en/annotations.json',
+ 'emoji':'iamcal/emoji-data/e77759c296ed37beb0dbd63908b43d8619509c6d/emoji.json',
 'dicom':'Slicer/Slicer/91c5148cbfdc32f842546cdd91be089016ba79a4/Modules/Loadable/Terminologies/Resources/SegmentationCategoryTypeModifier-DICOM-Master.json',
-'freecad':'FreeCAD/FreeCAD/main/src/Mod/BIM/Presets/ifc_products_IFC4.json',
+'freecad':'FreeCAD/FreeCAD/984d1a33846ac5a25c19596ccef3d646bb2f201d/src/Mod/BIM/Presets/ifc_products_IFC4.json',
 'bitwarden':'bitwarden/clients/b10107cf332fc78f2cd91126d124881a11d36848/package-lock.json',
 'electron':'electron-react-boilerplate/electron-react-boilerplate/e5b8242d8b21a4290c3a1f18ae3b64167e9de04a/package-lock.json',
 'vscode':'microsoft/vscode/1.100.0/package-lock.json',
@@ -28,6 +30,11 @@ for k,h in hashes.items():
  f=p/(k+'.json')
  if not f.exists(): continue
  assert hashlib.sha256(f.read_bytes()).hexdigest()==h,k
+for k,blob in {'cldr':'e8c3ab09106c18940475c5e9d3d370e5170170f6', 'emoji':'6e516059682eea9ea57f462d70ba37466d62fcbe'}.items():
+ f=p/(k+'.json')
+ if f.exists():
+  b=f.read_bytes()
+  assert hashlib.sha1(b'blob '+str(len(b)).encode()+bytes([0])+b).hexdigest()==blob
 with open(p/'train.txt','w') as f:
  for k in ['electron','twitter','citm_catalog','canada','medium_response']:
   if not (p/(k+'.json')).exists():continue

@@ -13,6 +13,8 @@ def standard():
  return [(k,'jW') for k in base_docs+control+more]+[(k,m) for k in ('go','twitter','electron') for m in ('jD','jS','dom','skip')]
 suites={
  'standard':standard(),
+ 'wide':standard()+[(k,'jW') for k in ['cldr','emoji','dicom']]+[(k,'dom') for k in ['cldr','emoji','bitwarden','citm_catalog']]+[(k,'jV') for k in ['twitter','electron']],
+ 'tune':[(k,'jW') for k in base_docs+more+['cldr','emoji','dicom']]+[(k,m) for k in ['twitter','electron'] for m in ['jS','jD','dom','skip','jV']]+[(k,'dom') for k in ['go','cldr','emoji','citm_catalog','bitwarden']],
  'whites':[(k,'jW') for k in base_docs+control+['freecad']]+[(k,m) for k in ('go','twitter','electron') for m in ('dom','skip')],
  'arm':[(k,'jW') for k in base_docs+more+['twittermini','electronmini','unicode_dense']]+[(k,m) for k in ('twitter','electron') for m in ['dom','jD','jS','skip','jV']]+[('bitwarden','dom'),('freecad','dom')],
  'test':[(k,m) for k in ('go','twitter','electron') for m in ['jW','dom','jV','jS','jD','skip']],
