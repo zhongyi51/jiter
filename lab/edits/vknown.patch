@@ -1,0 +1,10 @@
+--- a/crates/jiter/src/jiter.rs
++++ b/crates/jiter/src/jiter.rs
+@@ -221,6 +221,7 @@
+     }
+ 
+     /// Knowing the next value is a string, parse it.
++    #[inline]
+     pub fn known_str(&mut self) -> Result<&str, JiterError> {
+         match self
+             .parser

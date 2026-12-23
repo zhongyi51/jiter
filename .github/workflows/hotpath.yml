@@ -6,28 +6,27 @@ permissions:
   contents: read
 jobs:
   compare:
+    name: compare (${{ matrix.mode }}, ${{ matrix.os }}, ${{ matrix.toolchain }})
     if: github.repository == 'zhongyi51/jiter'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 32
+    timeout-minutes: 49
     strategy:
       fail-fast: false
       matrix:
-        mode: ["release", "thin", "fat", "pgo", "pgo_hold"]
-        os: ["ubuntu-24.04-arm"]
-        toolchain: ["1.100.1"]
+        include: [{"mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.88.0"}, {"mode": "pgo_mix", "os": "ubuntu-24.04", "toolchain": "1.88.0"}, {"mode": "release", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "thin", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "fat", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "pgo", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "pgo_mix", "os": "ubuntu-24.04", "toolchain": "1.100.1"}, {"mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.88.0"}, {"mode": "pgo_mix", "os": "ubuntu-24.04-arm", "toolchain": "1.88.0"}, {"mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "thin", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "fat", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "pgo_mix", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base wsfinal+signedbyte wsfinal+signedbyte+fkey wsfinal+signedbyte+armblocks wsfinal+signedbyte+nkey wsfinal+signedbyte+prefixkey16 wsfinal+signedbyte+prefixkey32 wsfinal+signedbyte+offsetkey16 wsfinal+signedbyte+offsetkey32"
-      LAYOUTS: "367 701 983 1567 4801 7013"
-      ROUNDS: "12"
+      VARS: "base"
+      LAYOUTS: "397 883 2069 4099 6833"
+      ROUNDS: "10"
       SUITE: "arm"
-      BATCH: "3.1"
-      RNG: "97841"
+      BATCH: "3.3"
+      RNG: "842751"
       WARM: "2"
       ISOLATE: "1"
       RAW: "1"
-      CASES: "kube/jW ghapi/jW vscodegit/jW emojimap/jW tsmsg/jW pixi/jW icons/jW ruff/jW pyright/jW awsapi/jW nczh/jW ncde/jW kube/dom ghapi/dom vscodegit/dom emojimap/dom tsmsg/dom pixi/dom icons/dom ruff/dom pyright/dom awsapi/dom nczh/dom ncde/dom twitter/jW go/jW electron/jW nodered/jW vsczh/jW vsru/jW grafja/jW dicom/jW bitwarden/jW emoji/jW cldr/jW cldrja/jW mime/jW twitter/dom electron/dom twitter/jD twitter/jS twitter/jV electron/jD electron/jS electron/jV tsmsg/skip tszh/jW tsde/jW tszh/dom tsde/dom tszh/skip tsde/skip"
+      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW gomini/jW go/skip go/jD go/jS wordpress/dom citm_catalog/dom bitwarden/dom bitwarden/jD bitwarden/jS vsczh/jW grafja/jW ctzn/jW cldrja/jW npm/jW jquery/jW leaflet/jW cars/jW world/jW vsru/jW nodered/jW grafde/jW vsczh/dom grafja/dom cldrja/dom kube/jW ghapi/jW vscodegit/jW emojimap/jW tsmsg/jW pixi/jW icons/jW ruff/jW pyright/jW awsapi/jW nczh/jW ncde/jW kube/dom ghapi/dom vscodegit/dom emojimap/dom tsmsg/dom pixi/dom icons/dom ruff/dom pyright/dom awsapi/dom nczh/dom ncde/dom tsde/jW tszh/jW tsde/dom tszh/dom"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -44,7 +43,20 @@ jobs:
           python3 lab/extra.py --locales --holdout
           python3 lab/keydocs.py
           python3 lab/longkeys.py
-          if [[ $MODE == pgo_hold ]];then export TRAIN=held.txt;fi
+          if [[ $(uname -m) == aarch64 ]];then
+            export VARS="base wsfinal+signedbyte wsfinal+signedbyte+hot wsfinal+signedbyte+hot+vstep wsfinal+signedbyte+hot+vknown wsfinal+signedbyte+hot+vobj wsfinal+signedbyte+hot+vfirst wsfinal+signedbyte+prefixkey16 wsfinal+signedbyte+prefixkey16+vstep wsfinal+signedbyte+prefixkey16+vknown"
+          else
+            export VARS="base wsfinal+signedbyte wsfinal+signedbyte+hot wsfinal+signedbyte+hot+vstep wsfinal+signedbyte+hot+vknown wsfinal+signedbyte+hot+vobj wsfinal+signedbyte+hot+vfirst wsfinal+signedbyte+hot+ssekey wsfinal+signedbyte+hot+ssekey+vstep wsfinal+signedbyte+hot+ssekey+vknown wsfinal+signedbyte+hot+ssekey+tape"
+          fi
+          echo "VARS=$VARS" >> "$GITHUB_ENV"
+          if [[ $MODE == pgo_mix ]];then
+            export TRAIN=mixed.txt
+            cp data/train.txt data/mixed.txt
+            for doc in electron twitter citm_catalog canada medium_response; do
+              echo "jW $doc 12 0 none" >> data/mixed.txt
+              echo "jV $doc 12 0 none" >> data/mixed.txt
+            done
+          fi
           bash lab/compile.sh "$MODE"
           for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
       - run: python3 lab/measure.py "$MODE"

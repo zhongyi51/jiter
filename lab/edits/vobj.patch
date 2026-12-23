@@ -1,0 +1,10 @@
+--- a/crates/jiter/src/jiter.rs
++++ b/crates/jiter/src/jiter.rs
+@@ -355,6 +355,7 @@
+     }
+ 
+     /// Assuming the next value is an object, conssume the first key and return bytes from the original JSON data.
++    #[inline]
+     pub fn known_object(&mut self) -> Result<Option<&str>, JiterError> {
+         let op_str = self.parser.object_first::<StringDecoder>(&mut self.tape)?;
+         Ok(op_str.map(|s| s.as_str()))

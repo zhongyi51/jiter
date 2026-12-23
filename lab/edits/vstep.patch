@@ -1,0 +1,10 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -204,6 +204,7 @@
+         self.consume_ident(NULL_REST)
+     }
+ 
++    #[inline(always)]
+     pub fn consume_string<'t, D: AbstractStringDecoder<'t, 'j>>(
+         &mut self,
+         tape: &'t mut Tape,
