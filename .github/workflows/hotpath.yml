@@ -18,12 +18,12 @@ jobs:
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base spaceword outertab tailtab oncelead oncescan oncepad oncemask oncemix maxpad"
-      LAYOUTS: "151 307 389 739 1091 1733"
+      VARS: "base spaceword padboth afterloop afterctrl afterall afterword aftermore aftershift afterexact oncecount"
+      LAYOUTS: "157 307 463 569 1061 1543"
       ROUNDS: "10"
       SUITE: "arm"
       BATCH: "3.1"
-      RNG: "6709"
+      RNG: "12791"
       WARM: "2"
       ISOLATE: "1"
       RAW: "1"
@@ -42,7 +42,7 @@ jobs:
           python3 lab/formats.py
           python3 lab/extra.py 
           if [[ $MODE == py_fat ]];then
-            export VARS="base spaceword tailtab oncescan oncemask maxpad"
+            export VARS="base spaceword afterloop afterctrl aftermore aftershift oncecount"
             export CASES="go/keys wordpress/keys wptheme/keys gutenberg/keys godot/keys twitter/keys twitter/none twitter/all twittermini/keys electron/keys electron/none electron/all bitwarden/keys vscode/keys citm_catalog/keys freecad/keys mime/keys perfmon/keys cldr/keys emoji/keys canada/keys gospaces/keys"
             export PY_RELINK=1 PY_FIXED=4 PY_WHEEL=1
             export BATCH=6.4 ROUNDS=16 RAW=1

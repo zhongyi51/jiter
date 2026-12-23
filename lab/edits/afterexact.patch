@@ -1,0 +1,26 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -293,10 +293,20 @@
+         index += 1;
+         while let Some(chunk) = data.get(index..index + 8) {
+             // mutants-equivalent: `^ with |` the spaces are then skipped a byte at a time
+-            let not_spaces = u64::from_le_bytes(chunk.try_into().unwrap()) ^ SPACES;
++            let word = u64::from_le_bytes(chunk.try_into().unwrap());
++            let not_spaces = word ^ SPACES;
+             if not_spaces != 0 {
+-                // mutants-timeout: `+= with -=`, `+= with *=` the parser never finishes
+-                index += (not_spaces.trailing_zeros() / 8) as usize;
++                let spaces = (not_spaces.trailing_zeros() / 8) as usize;
++                index += spaces;
++                match chunk[spaces] {
++                    b'\n' | b'\r' => (),
++                    b'\t' => {
++                        while data.get(index) == Some(&b'\t') {
++                            index += 1;
++                        }
++                    }
++                    _ => return index,
++                }
+                 break;
+             }
+             index += 8;
