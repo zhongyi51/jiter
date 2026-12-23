@@ -6,32 +6,28 @@ permissions:
   contents: read
 jobs:
   compare:
+    name: compare (${{ matrix.mode }}, ${{ matrix.os }}, ${{ matrix.toolchain }})
     if: github.repository == 'zhongyi51/jiter'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
-        mode: ["release", "thin", "pgo"]
-        os: ["ubuntu-24.04"]
-        toolchain: ["1.100.1"]
+        include: [{"mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.88.0"}, {"mode": "thin", "os": "ubuntu-24.04-arm", "toolchain": "1.88.0"}, {"mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.88.0"}, {"mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.95.0"}, {"mode": "native", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "aligned", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "nojump", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "fat", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "pgo_hold", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "release", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "thin", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}, {"mode": "pgo", "os": "ubuntu-24.04-arm", "toolchain": "1.100.1"}]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base wsfinal"
-      LAYOUTS: "317 647 911 1103 2351 2437 2767 3187 3967 4481 5569 5737 6221 6581 7333 7933 8641 8807 9463 9907"
-      ROUNDS: "12"
+      VARS: "base wsfinal+signedbyte wsfinal+signedbyte+armhint wsfinal+signedbyte+armhot"
+      LAYOUTS: "139 383 463 839 1231 2311 3391 4871"
+      PASSES: "2"
+      ROUNDS: "10"
       SUITE: "arm"
-      BATCH: "4"
-      RNG: "32417"
+      BATCH: "3.5"
+      RNG: "14731"
       WARM: "2"
       ISOLATE: "1"
       RAW: "1"
-      LOCK_TEXT: "1"
-      LOCK_TABLE: "1"
-      PASSES: "3"
-      CASES: "twitter/jW twitter/dom twittermini/dom twitter/skip electron/jW electron/dom bitwarden/dom citm_catalog/dom go/dom go/jW wordpress/jW nodered/jW grafja/jW gospaces/jW idna/jW"
-      FOCUS: "scan"
+      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW gospaces/jW gomini/jW electronmini/jW twittermini/jW go/skip go/jD go/jS wordpress/skip wordpress/dom citm_catalog/dom bitwarden/dom bitwarden/jD bitwarden/jS twittercrlf/jW electroncrlf/jW gocrlf/jW citm_catalogcrlf/jW vsczh/jW grafja/jW ctzn/jW cldrja/jW npm/jW jquery/jW leaflet/jW cars/jW world/jW vsru/jW nodered/jW grafde/jW vsczh/dom grafja/dom cldrja/dom grafja/skip cldrja/skip vsczh/skip kanji/skip"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -44,6 +40,10 @@ jobs:
           python3 lab/docs.py
           python3 lab/pingo.py
           python3 lab/formats.py
+          python3 lab/endings.py
           python3 lab/extra.py --locales --holdout
-          bash lab/shadows.sh "$MODE"
+          if [[ $MODE == pgo_hold ]];then export TRAIN=held.txt;fi
+          if [[ $MODE == nojump ]];then export FLAGS=-Cjump-tables=no;fi
+          bash lab/compile.sh "$MODE"
+          for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
       - run: python3 lab/replicate.py "$MODE"
