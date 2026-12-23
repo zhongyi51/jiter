@@ -1,0 +1,13 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -229,6 +229,10 @@
+         'j: 't,
+     {
+         let (output, index) = D::decode(self.data, self.index, tape, false)?;
++        if self.data.get(index) == Some(&b':') {
++            self.index = index + 1;
++            return Ok(output);
++        }
+         self.index = index;
+         if let Some(next) = self.eat_whitespace() {
+             if next == b':' {

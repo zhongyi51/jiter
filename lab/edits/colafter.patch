@@ -1,0 +1,34 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -229,16 +229,21 @@
+         'j: 't,
+     {
+         let (output, index) = D::decode(self.data, self.index, tape, false)?;
+-        self.index = index;
+-        if let Some(next) = self.eat_whitespace() {
+-            if next == b':' {
+-                self.index += 1;
+-                Ok(output)
+-            } else {
+-                json_err!(ExpectedColon, self.index)
+-            }
+-        } else {
+-            json_err!(EofWhileParsingObject, self.index)
++        self.index = match self.data.get(index) {
++            Some(b':') => index + 1,
++            Some(b' ') if self.data.get(index + 1) == Some(&b':') => index + 2,
++            _ => self.colon_after_whitespace(index)?,
++        };
++        Ok(output)
++    }
++
++    #[cold]
++    fn colon_after_whitespace(&mut self, index: usize) -> Result<usize, JsonError> {
++        self.index = skip_whitespace(self.data, index);
++        match self.data.get(self.index) {
++            Some(b':') => Ok(self.index + 1),
++            Some(_) => json_err!(ExpectedColon, self.index),
++            None => json_err!(EofWhileParsingObject, self.index),
+         }
+     }
+ 

@@ -18,15 +18,15 @@ jobs:
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base advanceone immediate advancelf advanceany rarecolon rawcolon needcolon"
-      LAYOUTS: "139 251 293 421 593 911"
+      VARS: "base colon colone colfirst colpair colmatch colfallback colafter"
+      LAYOUTS: "149 313 461 613 751 1163"
       ROUNDS: "10"
       SUITE: "arm"
-      BATCH: "3.1"
-      RNG: "5194"
+      BATCH: "3.0"
+      RNG: "7327"
       WARM: "2"
       ISOLATE: "1"
-      RAW: "1"
+      RAW: "0"
       CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom emoji/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW webpack/jW gospaces/jW gomini/jW electronmini/jW twittermini/jW citm_catalog/dom bitwarden/dom bitwarden/jD bitwarden/jS twitterjackson/jW twitterjackson/dom twitterjackson/skip electronjackson/jW electronjackson/dom electronjackson/skip"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd

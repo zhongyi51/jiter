@@ -1,0 +1,28 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -230,16 +230,15 @@
+     {
+         let (output, index) = D::decode(self.data, self.index, tape, false)?;
+         self.index = index;
+-        if let Some(next) = self.eat_whitespace() {
+-            if next == b':' {
+-                self.index += 1;
+-                Ok(output)
+-            } else {
+-                json_err!(ExpectedColon, self.index)
+-            }
+-        } else {
+-            json_err!(EofWhileParsingObject, self.index)
+-        }
++        if self.data.get(index) != Some(&b':') {
++            match self.eat_whitespace() {
++                Some(b':') => (),
++                Some(_) => return json_err!(ExpectedColon, self.index),
++                None => return json_err!(EofWhileParsingObject, self.index),
++            }
++        }
++        self.index += 1;
++        Ok(output)
+     }
+ 
+     fn consume_ident<const SIZE: usize>(&mut self, expected: [u8; SIZE]) -> Result<(), JsonError> {
