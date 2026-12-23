@@ -1,0 +1,18 @@
+--- a/crates/jiter/src/string_decoder.rs
++++ b/crates/jiter/src/string_decoder.rs
+@@ -114,6 +114,7 @@
+ {
+     type Output = StringOutput<'t, 'j>;
+ 
++    #[inline(never)]
+     fn decode(
+         data: &'j [u8],
+         index: usize,
+@@ -143,6 +144,7 @@
+ /// cap stops a short string near the start of a large document reserving the whole document.
+ const MAX_TAPE_RESERVE: usize = 8192;
+ 
++#[inline(never)]
+ fn decode_to_tape<'t, 'j>(
+     data: &'j [u8],
+     mut index: usize,

@@ -1,0 +1,10 @@
+--- a/crates/jiter/src/string_decoder.rs
++++ b/crates/jiter/src/string_decoder.rs
+@@ -114,6 +114,7 @@
+ {
+     type Output = StringOutput<'t, 'j>;
+ 
++    #[inline(never)]
+     fn decode(
+         data: &'j [u8],
+         index: usize,

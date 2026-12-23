@@ -18,16 +18,16 @@ jobs:
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base key post both"
-      LAYOUTS: "149 233 619 929 1249 1321"
-      ROUNDS: "14"
+      VARS: "base"
+      LAYOUTS: "29 139 373 661 1049"
+      ROUNDS: "10"
       SUITE: "arm"
-      BATCH: "3.35"
-      RNG: "2581"
-      WARM: "2"
+      BATCH: "2.9"
+      RNG: "4253"
+      WARM: "1"
       ISOLATE: "1"
       RAW: "0"
-      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip go/skip gospaces/jW gomini/jW electronmini/jW twittermini/jW"
+      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom mime/dom dicom/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -39,8 +39,12 @@ jobs:
           rustc -vV
           python3 lab/docs.py
           python3 lab/formats.py
-          python3 lab/gate.py
-          VARS=gate bash lab/compile.sh "$MODE"
-          python3 lab/profile.py "out/$MODE/gate"
-          for f in out/$MODE/gate out/$MODE/gate.[0-9]*; do echo "SUM $(sha256sum "$f")"; done
+          if [[ $(uname -m) == aarch64 ]]; then
+            export VARS="base tape entry tapeentry hot call hot+tape headout+hot headout+call headout+post headout+hot+post"
+          else
+            export VARS="base tape entry tapeentry hot call hot+tape ssekeep+hot ssekeep+call ssekeep+post sseall sseone"
+          fi
+          echo "VARS=$VARS" >> "$GITHUB_ENV"
+          bash lab/compile.sh "$MODE"
+          for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
       - run: python3 lab/measure.py "$MODE"
