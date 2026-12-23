@@ -8,39 +8,31 @@ jobs:
   compare:
     if: github.repository == 'zhongyi51/jiter'
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 47
+    timeout-minutes: 32
     strategy:
       fail-fast: false
       matrix:
-        mode: ["py_fat", "py_pgo"]
+        mode: ["release", "thin", "fat", "pgo"]
         os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base"
-      LAYOUTS: "47 127 409 467 569 787 1289 1549"
-      ROUNDS: "14"
+      VARS: "base spaceword padboth padrun paddirect padvalid padone"
+      LAYOUTS: "101 251 379 491 619 877 1249 1511"
+      ROUNDS: "12"
       SUITE: "arm"
-      BATCH: "5.7"
-      RNG: "5519"
+      BATCH: "3.3"
+      RNG: "8337"
       WARM: "2"
       ISOLATE: "1"
-      PY_RELINK: "1"
-      PY_FIXED: "4"
       RAW: "1"
-      CASES: "twitter/keys twitter/none twitter/all electron/keys electron/none electron/all go/keys go/none go/all wordpress/keys wordpress/none wordpress/all canada/keys canada/none canada/all citm_catalog/keys citm_catalog/none citm_catalog/all emoji/keys emoji/none emoji/all twittermini/keys twittermini/none twittermini/all godot/keys wptheme/keys gutenberg/keys bitwarden/keys vscode/keys cldr/keys webpack/keys freecad/keys mime/keys perfmon/keys dicom/keys electronmini/keys gospaces/keys"
+      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom emoji/dom go/dom twitter/jS electron/jD twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW gospaces/jW gomini/jW electronmini/jW twittermini/jW go/skip wordpress/skip citm_catalog/dom"
+      FOCUS: "scan"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
           persist-credentials: false
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
-        if: matrix.mode == 'py_pgo'
-        with:
-          repository: samuelcolvin/json-cases
-          ref: b8990028f7433dacde859a002c8283e45c13767c
-          persist-credentials: false
-          path: json-cases
       - run: |
           uname -m
           lscpu | head -20
@@ -48,12 +40,6 @@ jobs:
           rustc -vV
           python3 lab/docs.py
           python3 lab/formats.py
-          if [[ $(uname -m) == aarch64 ]]; then
-            export VARS="base spaceword signedbyte spaceword+signedbyte"
-          else
-            export VARS="base spaceword"
-          fi
-          echo "VARS=$VARS" >> "$GITHUB_ENV"
-          python3 lab/extra.py
-          bash lab/wheels.sh
-      - run: PY_WHEEL=1 python3 lab/measure.py "$MODE"
+          python3 lab/extra.py 
+          bash lab/compile.sh "$MODE"
+      - run: python3 lab/measure.py "$MODE"
