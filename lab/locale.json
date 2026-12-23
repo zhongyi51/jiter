@@ -1,0 +1,26 @@
+{
+ "vsczh": [
+  "microsoft/vscode-loc",
+  "08d3d9bcc308ad3acbc578ddbf13a5e0e25567ce",
+  "i18n/vscode-language-pack-zh-hans/translations/main.i18n.json",
+  "7b804afa0f7045dbd7b75643be1df4f622c095d1"
+ ],
+ "grafja": [
+  "grafana/grafana",
+  "c1dd62687c58627a154303d28416a53ecd9a5272",
+  "public/locales/ja-JP/grafana.json",
+  "3d832d67dc2eb5f38a77a6a800bdcb37404010e4"
+ ],
+ "ctzn": [
+  "bitwarden/clients",
+  "04bd9bad13330d50e9626b76057c37fe91f2fb8f",
+  "apps/web/src/locales/zh_CN/messages.json",
+  "f10785db0e378723e3a13f4cc7fd1edc616885c3"
+ ],
+ "cldrja": [
+  "unicode-org/cldr-json",
+  "7d2b9cb11cec08f4d333ad73209deb3df0711c3b",
+  "cldr-json/cldr-annotations-full/annotations/ja/annotations.json",
+  "5e2fc3df63752931b795e1f5c13a047e61d4a91c"
+ ]
+}

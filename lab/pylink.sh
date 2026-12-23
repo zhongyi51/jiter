@@ -17,6 +17,9 @@ for seed in $LAYOUTS;do
         offset=$((n*16))
         script="$dir/focus.lds"
         printf 'SECTIONS { .focus : ALIGN(512) { . += %d; *(.text.*5parse15skip_whitespace*) . = ALIGN(512); } } INSERT AFTER .text;\n' "$offset" >"$script"
+        if [[ -n ${LOCK_TEXT:-} ]];then
+            printf 'SECTIONS { .gap : { BYTE(0); . = ALIGN(4096); } } INSERT BEFORE .text;\n' >> "$script"
+        fi
         options=("-Wl,-T,$script")
     fi
     cc -B"$LLDBIN" -fuse-ld=lld "${args[@]}" "${options[@]}" "-Wl,--call-graph-profile-sort=none,--shuffle-sections=.text.*=$seed"

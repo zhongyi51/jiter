@@ -12,23 +12,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: ["release", "thin", "pgo", "py_fat"]
-        os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
+        mode: ["release", "thin", "fat", "pgo", "py_fat"]
+        os: ["ubuntu-24.04-arm"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base spaceword newline newtail newlf newfast nlf crscan crfirst crline crlines crlf"
-      LAYOUTS: "179 311 443 631 1399 1493"
+      VARS: "base signedbyte utail utails uouts uins uouters unesteds uafters useconds upairs"
+      LAYOUTS: "181 281 373 593 1091 2213"
       ROUNDS: "10"
       SUITE: "arm"
-      BATCH: "3.4"
-      RNG: "49171"
+      BATCH: "3.3"
+      RNG: "34503"
       WARM: "2"
       ISOLATE: "1"
       RAW: "1"
-      CASES: "go/jW wordpress/jW godot/jW wptheme/jW gutenberg/jW twitter/jW electron/jW bitwarden/jW vscode/jW citm_catalog/jW freecad/jW cldr/jW dicom/jW kanji/jW perfmon/jW mime/jW webpack/jW arm64/jW gospaces/jW twitter/skip twitter/dom twitter/jD twitter/jS twitter/jV electron/skip electron/dom electron/jD electron/jS citm_catalog/dom go/skip go/dom wordpress/skip twittercrlf/jW electroncrlf/jW gocrlf/jW citm_catalogcrlf/jW"
-      FOCUS: "scan"
+      CASES: "go/jW twitter/jW electron/jW vscode/jW bitwarden/jW citm_catalog/jW canada/jW freecad/jW arm64/jW dicom/jW emoji/jW cldr/jW mime/jW perfmon/jW idna/jW twitter/dom electron/dom cldr/dom emoji/dom go/dom twitter/jS electron/jS twitter/jD electron/jD twitter/jV electron/jV twitter/skip electron/skip wordpress/jW wptheme/jW gutenberg/jW godot/jW webpack/jW kanji/jW go/skip go/jD go/jS citm_catalog/dom vsczh/jW vsczh/skip vsczh/dom grafja/jW grafja/skip grafja/dom ctzn/jW ctzn/skip ctzn/dom cldrja/jW cldrja/skip cldrja/dom kanji/dom kanji/skip twittermini/jW webpack/skip"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:
@@ -40,16 +39,16 @@ jobs:
           rustc -vV
           python3 lab/docs.py
           python3 lab/formats.py
-          python3 lab/endings.py
-          python3 lab/extra.py 
+          python3 lab/extra.py --locales
           if [[ $MODE == py_fat ]];then
-            export VARS="base spaceword newtail newlf crfirst crline crlines crlf"
-            export CASES="go/keys wordpress/keys wptheme/keys gutenberg/keys godot/keys twitter/keys twitter/none twitter/all twittermini/keys electron/keys electron/none electron/all bitwarden/keys vscode/keys citm_catalog/keys freecad/keys mime/keys perfmon/keys cldr/keys emoji/keys canada/keys gospaces/keys twittercrlf/keys electroncrlf/keys"
-            export PY_RELINK=1 PY_FIXED=4 PY_WHEEL=1
+            export VARS="base signedbyte utails uouts unesteds useconds"
+            export CASES="twitter/keys twitter/none twitter/all electron/keys electron/none go/keys canada/keys cldr/keys emoji/keys idna/keys kanji/keys citm_catalog/keys webpack/keys vsczh/keys grafja/keys ctzn/keys cldrja/keys ctzn/none vsczh/none cldrja/none grafja/none"
+            export PY_RELINK=1 PY_FIXED=0 PY_WHEEL=1
             export BATCH=6.4 ROUNDS=16 RAW=1
             for k in VARS CASES PY_RELINK PY_WHEEL BATCH ROUNDS RAW;do echo "$k=${!k}" >> "$GITHUB_ENV";done
             bash lab/wheels.sh
           else
             bash lab/compile.sh "$MODE"
+            for v in $VARS; do python3 lab/profile.py "out/$MODE/$v"; done
           fi
       - run: python3 lab/measure.py "$MODE"

@@ -18,6 +18,9 @@ if [[ -n ${DEST:-} && (${bin##*/} == jsolo* || ${bin##*/} == observer*) ]]; then
         elif [[ $FOCUS == strings ]];then extent=16384;pat='*(.text.*13StringDecoder*21AbstractStringDecoder6decode*) *(.text.*13StringDecoder*21AbstractStringDecoder10decode_key*)'
         else exit 2;fi
         printf 'SECTIONS { .focus : ALIGN(%d) { . += %d; %s . = ALIGN(%d); } } INSERT AFTER .text;\n' "$extent" "$offset" "$pat" "$extent" > "$script"
+        if [[ -n ${LOCK_TEXT:-} ]];then
+            printf 'SECTIONS { .gap : { BYTE(0); . = ALIGN(4096); } } INSERT BEFORE .text;\n' >> "$script"
+        fi
         opt=("-Wl,-T,$script")
         n=$((n+1))
       fi

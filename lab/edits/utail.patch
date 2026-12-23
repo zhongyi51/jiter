@@ -1,0 +1,65 @@
+--- a/crates/jiter/src/simd/aarch64.rs
++++ b/crates/jiter/src/simd/aarch64.rs
+@@ -247,7 +247,7 @@
+ pub(crate) fn decode_string_chunk(
+     data: &[u8],
+     mut index: usize,
+-    mut ascii_only: bool,
++    ascii_only: bool,
+     allow_partial: bool,
+ ) -> Result<(StringChunk, bool, usize), JsonError> {
+     #[cfg(target_arch = "aarch64")]
+@@ -268,22 +268,7 @@
+                         CharType::Backslash => return Ok((StringChunk::Backslash, ascii_only, index + pos)),
+                         CharType::ControlChar => return json_err!(ControlCharacterWhileParsingString, index + pos),
+                         CharType::Other => {
+-                            // non-ascii character: use the mask to jump over the rest of the
+-                            // chunk instead of scanning it byte-by-byte
+-                            ascii_only = false;
+-                            // SAFETY: all supported aarch64 targets support neon intrinsics.
+-                            let stop_mask = unsafe { mask_to_u64(string_stop_mask(byte_vec)) };
+-                            if stop_mask != 0 {
+-                                let stop_pos = (stop_mask.trailing_zeros() / 4) as usize;
+-                                index += stop_pos;
+-                                return match byte_chunk[stop_pos] {
+-                                    b'"' => Ok((StringChunk::StringEnd, false, index)),
+-                                    b'\\' => Ok((StringChunk::Backslash, false, index)),
+-                                    _ => json_err!(ControlCharacterWhileParsingString, index),
+-                                };
+-                            }
+-                            // no stop character in this chunk, continue to the next chunk
+-                            break;
++                            return scan_non_ascii(data, index, allow_partial);
+                         }
+                     }
+                 }
+@@ -293,6 +278,29 @@
+     }
+     // we got near the end of the string, fall back to the slow path
+     super::fallback_string::decode_string_chunk(data, index, ascii_only, allow_partial)
++}
++
++fn scan_non_ascii(
++    data: &[u8],
++    mut index: usize,
++    allow_partial: bool,
++) -> Result<(StringChunk, bool, usize), JsonError> {
++    while let Some(byte_chunk) = data.get(index..index + SIMD_STEP) {
++        let byte_chunk: &[u8; SIMD_STEP] = byte_chunk.try_into().unwrap();
++        // SAFETY: all supported aarch64 targets support neon intrinsics.
++        let stop_mask = unsafe { mask_to_u64(string_stop_mask(load_slice(byte_chunk))) };
++        if stop_mask != 0 {
++            let stop_pos = (stop_mask.trailing_zeros() / 4) as usize;
++            index += stop_pos;
++            return match byte_chunk[stop_pos] {
++                b'"' => Ok((StringChunk::StringEnd, false, index)),
++                b'\\' => Ok((StringChunk::Backslash, false, index)),
++                _ => json_err!(ControlCharacterWhileParsingString, index),
++            };
++        }
++        index += SIMD_STEP;
++    }
++    super::fallback_string::decode_string_chunk(data, index, false, allow_partial)
+ }
+ 
+ #[rustfmt::skip]

@@ -2,8 +2,13 @@ from pathlib import Path
 import hashlib,json,re,sys
 import subprocess as sp
 root=Path('data')
-for k,(repo,c,path,blob) in json.loads(Path('lab/extra.json').read_text()).items():
- if len(sys.argv)>1 and k not in sys.argv[1:]:continue
+files=json.loads(Path('lab/extra.json').read_text())
+names=sys.argv[1:]
+if '--locales' in names:
+ files.update(json.loads(Path('lab/locale.json').read_text()))
+ names.remove('--locales')
+for k,(repo,c,path,blob) in files.items():
+ if names and k not in names:continue
  f=root/(k+'.json')
  if not f.exists():
   sp.run(['curl','-fsSL','--retry','3','--max-time','50','https://raw.githubusercontent.com/'+repo+'/'+c+'/'+path,'-o',f],check=True)
