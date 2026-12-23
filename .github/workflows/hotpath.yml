@@ -18,16 +18,16 @@ jobs:
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base spaceword padboth afterloop afterctrl afterall afterword aftermore aftershift afterexact oncecount"
-      LAYOUTS: "157 307 463 569 1061 1543"
+      VARS: "base spaceword newline newtail newlf newfast nlf crscan crfirst crline crlines crlf"
+      LAYOUTS: "179 311 443 631 1399 1493"
       ROUNDS: "10"
       SUITE: "arm"
-      BATCH: "3.1"
-      RNG: "12791"
+      BATCH: "3.4"
+      RNG: "49171"
       WARM: "2"
       ISOLATE: "1"
       RAW: "1"
-      CASES: "go/jW wordpress/jW godot/jW wptheme/jW gutenberg/jW twitter/jW electron/jW bitwarden/jW vscode/jW citm_catalog/jW freecad/jW cldr/jW dicom/jW kanji/jW perfmon/jW mime/jW webpack/jW arm64/jW gospaces/jW twitter/skip twitter/dom twitter/jD twitter/jS twitter/jV electron/skip electron/dom electron/jD electron/jS citm_catalog/dom go/skip go/dom wordpress/skip"
+      CASES: "go/jW wordpress/jW godot/jW wptheme/jW gutenberg/jW twitter/jW electron/jW bitwarden/jW vscode/jW citm_catalog/jW freecad/jW cldr/jW dicom/jW kanji/jW perfmon/jW mime/jW webpack/jW arm64/jW gospaces/jW twitter/skip twitter/dom twitter/jD twitter/jS twitter/jV electron/skip electron/dom electron/jD electron/jS citm_catalog/dom go/skip go/dom wordpress/skip twittercrlf/jW electroncrlf/jW gocrlf/jW citm_catalogcrlf/jW"
       FOCUS: "scan"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
@@ -40,10 +40,11 @@ jobs:
           rustc -vV
           python3 lab/docs.py
           python3 lab/formats.py
+          python3 lab/endings.py
           python3 lab/extra.py 
           if [[ $MODE == py_fat ]];then
-            export VARS="base spaceword afterloop afterctrl aftermore aftershift oncecount"
-            export CASES="go/keys wordpress/keys wptheme/keys gutenberg/keys godot/keys twitter/keys twitter/none twitter/all twittermini/keys electron/keys electron/none electron/all bitwarden/keys vscode/keys citm_catalog/keys freecad/keys mime/keys perfmon/keys cldr/keys emoji/keys canada/keys gospaces/keys"
+            export VARS="base spaceword newtail newlf crfirst crline crlines crlf"
+            export CASES="go/keys wordpress/keys wptheme/keys gutenberg/keys godot/keys twitter/keys twitter/none twitter/all twittermini/keys electron/keys electron/none electron/all bitwarden/keys vscode/keys citm_catalog/keys freecad/keys mime/keys perfmon/keys cldr/keys emoji/keys canada/keys gospaces/keys twittercrlf/keys electroncrlf/keys"
             export PY_RELINK=1 PY_FIXED=4 PY_WHEEL=1
             export BATCH=6.4 ROUNDS=16 RAW=1
             for k in VARS CASES PY_RELINK PY_WHEEL BATCH ROUNDS RAW;do echo "$k=${!k}" >> "$GITHUB_ENV";done

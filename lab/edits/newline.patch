@@ -1,0 +1,28 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -288,8 +288,15 @@
+     // mutants-timeout: `with 1` the parser never finishes
+     const SPACES: u64 = u64::from_le_bytes([b' '; 8]);
+ 
+-    while let Some(b' ' | b'\r' | b'\t' | b'\n') = data.get(index) {
+-        // mutants-timeout: `+= with *=` the parser never finishes
++    while let Some(&c) = data.get(index) {
++        match c {
++            b'\n' | b' ' => (),
++            b'\t' | b'\r' => {
++                index += 1;
++                continue;
++            }
++            _ => break,
++        }
+         index += 1;
+         while let Some(chunk) = data.get(index..index + 8) {
+             // mutants-equivalent: `^ with |` the spaces are then skipped a byte at a time
+@@ -302,6 +309,7 @@
+             index += 8;
+         }
+     }
++
+     index
+ }
+ 
