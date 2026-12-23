@@ -20,7 +20,7 @@ exe="$out/target/$host/release/jsolo"
 build() {
     RUSTFLAGS="-Clinker-flavor=gcc -Clinker=$PWD/link.sh $1" cargo build --release --target "$host" --locked -j3
 }
-for v in ${VARS:-base scalar gate gate2 pair wide hybrid line combo tabs};do
+for v in ${VARS:-base current match short tabbyte tabrun mask};do
     unset DEST
     src=../source/crates/jiter/src
     cp ../crates/jiter/src/{parse,string_decoder}.rs "$src/"

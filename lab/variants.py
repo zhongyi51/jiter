@@ -33,6 +33,43 @@ tabs=orig.replace('        while let Some(chunk)',r"""        if data.get(index)
         }
         while let Some(chunk)""")
 impl=dict(base=orig,tabs=tabs,scalar=loop+'    }',gate=guarded(1),gate2=guarded(2),pair=pair,wide=wide,hybrid=hybrid,line=orig,combo=pair)
+
+impl['current']=orig.replace("while let Some(b' '", "while let Some(c @ (b' '").replace("b'\\n') =", "b'\\n')) =").replace("        while let Some(chunk)", '''        if *c == b'\\t' {
+            continue;
+        }
+        while let Some(chunk)''')
+impl['short']=orig.replace('            // mutants-equivalent:', '''            if chunk[0] != b' ' {
+                break;
+            }
+            // mutants-equivalent:''')
+impl['tabbyte']=orig.replace('            // mutants-equivalent:', '''            if chunk[0] == b'\\t' {
+                index += 1;
+                break;
+            }
+            // mutants-equivalent:''')
+impl['tabrun']=orig.replace('            // mutants-equivalent:', '''            if chunk[0] == b'\\t' {
+                index += 1;
+                while data.get(index) == Some(&b'\\t') {
+                    index += 1;
+                }
+                break;
+            }
+            // mutants-equivalent:''')
+impl['mask']=orig.replace(' ^ SPACES;', ''' ^ if chunk[0] == b'\\t' {
+                    u64::from_le_bytes([b'\\t'; 8])
+                } else {
+                    SPACES
+                };''')
+impl['match']=orig[:orig.index('    while let Some')]+'''    while let Some(&c) = data.get(index) {
+        match c {
+            b' ' | b'\\n' | b'\\r' => index += 1,
+            b'\\t' => {
+                index += 1;
+                continue;
+            }
+            _ => break,
+        }
+'''+scan+'\n    }'
 s=s[:a]+impl[v]+s[b:]
 if v in ('line','combo'):
     for fn in ('array_step','object_step'):
