@@ -12,21 +12,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: ["release", "thin", "fat", "pgo"]
-        os: ["ubuntu-24.04-arm"]
+        mode: ["release", "fat"]
+        os: ["ubuntu-24.04-arm", "ubuntu-24.04"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base private position small keep brief inline position+early"
-      LAYOUTS: "53 113 263 383 811 991"
+      VARS: "base early post posttab postone tabsafter consumed bt special last"
+      LAYOUTS: "11 47 131 271 541 691 863 977"
       ROUNDS: "12"
-      SUITE: "tune"
-      BATCH: "2.65"
-      RNG: "143"
-      WARM: "1"
+      SUITE: "whites"
+      BATCH: "3.1"
+      RNG: "7423"
+      WARM: "2"
       ISOLATE: "1"
       RAW: "0"
+      FOCUS: "scan"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:

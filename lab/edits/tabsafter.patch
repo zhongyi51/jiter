@@ -1,0 +1,12 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -301,6 +301,9 @@
+             }
+             index += 8;
+         }
++        while data.get(index) == Some(&b'\t') {
++            index += 1;
++        }
+     }
+     index
+ }

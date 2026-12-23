@@ -1,0 +1,21 @@
+--- a/crates/jiter/src/parse.rs
++++ b/crates/jiter/src/parse.rs
+@@ -296,10 +296,17 @@
+             let not_spaces = u64::from_le_bytes(chunk.try_into().unwrap()) ^ SPACES;
+             if not_spaces != 0 {
+                 // mutants-timeout: `+= with -=`, `+= with *=` the parser never finishes
+-                index += (not_spaces.trailing_zeros() / 8) as usize;
++                let leading = (not_spaces.trailing_zeros() / 8) as usize;
++                index += leading;
++                if chunk[leading] > b' ' {
++                    return index;
++                }
+                 break;
+             }
+             index += 8;
++        }
++        while data.get(index) == Some(&b'\t') {
++            index += 1;
+         }
+     }
+     index
