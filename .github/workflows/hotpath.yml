@@ -13,23 +13,21 @@ jobs:
       fail-fast: false
       matrix:
         mode: ["release", "thin", "fat", "pgo"]
-        os: ["ubuntu-24.04-arm"]
+        os: ["ubuntu-24.04", "ubuntu-24.04-arm"]
         toolchain: ["1.100.1"]
     env:
       RUSTUP_TOOLCHAIN: ${{ matrix.toolchain }}
       MODE: ${{ matrix.mode }}
-      VARS: "base front keyrun k8 k32 slices simple all16 all8"
-      LAYOUTS: "67 211 491 809 1051"
-      ROUNDS: "10"
-      SUITE: "arm"
-      BATCH: "2.6"
-      RNG: "2053"
-      WARM: "1"
+      VARS: "base short early advance"
+      LAYOUTS: "23 101 163 227 337 571 653 883"
+      ROUNDS: "14"
+      SUITE: "standard"
+      BATCH: "3.6"
+      RNG: "2047"
+      WARM: "2"
       ISOLATE: "1"
       RAW: "0"
-      BENCH: "probe"
-      TRAIN: "probe.txt"
-      CASES: "twitter/build twitter/drop twitter/dom twitter/scratch twitter/owned twitter/keys twitter/values twitter/strings twitter/ranges twitter/skip electron/build electron/dom electron/keys electron/values electron/strings bitwarden/dom citm_catalog/dom go/dom freecad/dom dicom/dom dicom/strings arm64/strings"
+      FOCUS: "scan"
     steps:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
         with:

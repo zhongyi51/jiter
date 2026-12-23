@@ -6,8 +6,21 @@ for ((i=0;i<$#;i++)); do
     if [[ ${args[i]} == -o ]]; then bin=${args[i+1]}; break; fi
 done
 if [[ -n ${DEST:-} && (${bin##*/} == jsolo* || ${bin##*/} == observer*) ]]; then
+   n=0
    for seed in $LAYOUTS; do
       args[i+1]="$DEST.$seed"
-      cc -B"$LLDBIN" -fuse-ld=lld "${args[@]}" "-Wl,--call-graph-profile-sort=none,--shuffle-sections=.text.*=$seed"
+      opt=()
+      if [[ -n ${FOCUS:-} ]];then
+        script="$DEST.$seed.lds"
+        offset=$((16*(n%4)))
+        extent=512
+        if [[ $FOCUS == scan ]];then pat='*(.text.*5parse15skip_whitespace*)'
+        elif [[ $FOCUS == strings ]];then extent=16384;pat='*(.text.*13StringDecoder*21AbstractStringDecoder6decode*) *(.text.*13StringDecoder*21AbstractStringDecoder10decode_key*)'
+        else exit 2;fi
+        printf 'SECTIONS { .focus : ALIGN(%d) { . += %d; %s . = ALIGN(%d); } } INSERT AFTER .text;\n' "$extent" "$offset" "$pat" "$extent" > "$script"
+        opt=("-Wl,-T,$script")
+        n=$((n+1))
+      fi
+      cc -B"$LLDBIN" -fuse-ld=lld "${args[@]}" "${opt[@]}" "-Wl,--call-graph-profile-sort=none,--shuffle-sections=.text.*=$seed"
    done
 fi
