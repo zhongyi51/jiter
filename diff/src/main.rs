@@ -195,6 +195,45 @@ fn main() {
             n += 1;
         }
     }
+    let transitions = n;
+    // Exercise every byte offset in the first vector and all positions in a later
+    // vector. Include normal terminators, escaped quotes, surrogate pairs, invalid
+    // UTF-8, controls and truncated sequences for both values and keys.
+    for pre in 0..16 {
+        for gap in 0..32 {
+            let prefix = vec![b'A'; pre];
+            let spaces = vec![b'x'; 16 + gap];
+            for first in ["文".as_bytes(), "🙂".as_bytes(), b"\xf0\x90\x80", b"\xff"] {
+                for last in [
+                    b"".as_slice(),
+                    b"\n",
+                    b"\x1f",
+                    b"\x80",
+                    b"\xc2",
+                    b"\xe2\x84",
+                    br#"\n"#,
+                    br#"\u0041"#,
+                    br#"\uDD1E"#,
+                    br#"\uD83D\uDE42"#,
+                    br#"\q"#,
+                    "ü".as_bytes(),
+                    b"\\",
+                    b"\\\"",
+                ] {
+                    let s = [&prefix[..], first, &spaces[..], last].concat();
+                    for x in [
+                        [br#"{"a":""#.as_slice(), &s, br#""}"#].concat(),
+                        [br#"{"a":""#.as_slice(), &s].concat(),
+                        [br#"{"key":"abc",""#.as_slice(), &s, br#"":true}"#].concat(),
+                    ] {
+                        emit(&mut w, &x);
+                        n += 1;
+                    }
+                }
+            }
+        }
+    }
+    eprintln!("CORRECT {} multibyte transitions", n - transitions);
     for k in std::env::args().skip(1) {
         let d = std::fs::read(k).unwrap();
         for i in [1, 5, 11, 17, 25, 30, 31] {
